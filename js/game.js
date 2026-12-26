@@ -58,13 +58,7 @@ buildRCInteriors();
   R.npc(-4.5,.5,0x2e7d5b,'밥 먹는 선배','시험 기간엔 밥 먹는 시간이 유일한 휴식이야.');
 }
 let quizI=0,score=0;
-{ const R=room('library','박태준학술정보관 열람실',2,22,16,0x8f7a62,0xe8edf0);
-  const bc=[0x8a3b32,0x2f5d7c,0x3f7045,0xa07a2c];
-  for(const x of[-7,-3,3,7]){R.put(x,0,-3.5,1,2.6,6,0x6b4a32);for(let k=0;k<3;k++)for(let j=0;j<8;j++)R.put(x,.25+k*.8,-6+j*.7,1.06,.55,.5,bc[(j+k)%4],false);
-    spot(R.cx+x,0,.4,1.8,'책 펴서 퀴즈 풀기',quiz)}
-  for(const x of[-5,5])R.put(x,.7,3.5,5,.12,1.6,0xb07a4f);
-  R.npc(0,-5,0x555b66,'사서 선생님','책장마다 퀴즈가 숨어 있어요. 조용히 풀어 보세요.');
-}
+buildLibraryInterior();
 { const R=room('tongjip','통집',3,12,10,0x6e4a2c,0x8a5a32);
   for(const x of[-3,3])for(const z of[-2,1.5]){R.put(x,.7,z,1.8,.12,1.8,0xc99a63);R.put(x,0,z,.4,.7,.4,0x4a2f1c)}
   R.put(0,0,-4.4,6,1.1,.9,0x4a2f1c);
@@ -94,9 +88,9 @@ function fade(fn){$('fade').classList.add('on');mode='warp';near=null;$('prompt'
 let snapCam=true;
 function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;const rc=x>900&&Object.values(rooms).some(r=>r.rc&&Math.abs(x-r.cx)<r.w/2+1);pitch=rc?.13:x>900?.45:.3;zoom=rc?3.0:x>900?5.5:7;snapCam=true}
 function warp(x,y,z,a,after){fade(()=>{onBike=false;$('bikeBtn').classList.remove('on');place(x,y,z,a);after?.()})}
-function enter(id,out){const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
+function enter(id,out){if(id==="library")return libraryEnter(1);const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
 const DORM_OUT=DOORS.dorm;
-function leave(){const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
+function leave(){if(inRoom?.library)return libraryExit(libWhichFloor(P.y)>=5?5:1);const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
 function home(){inRoom=rooms.dorm;backTo=DORM_OUT;const [x,z,a]=inRoom.spawn;place(inRoom.cx+x,0,z,a);pitch=.10;zoom=2.6}
 let statue=null;
 function finish(){S_.done=true;save();hud();statue??=person(0xc8102e);statue.position.set(PED.x,PED.y+1.6,PED.z);statue.visible=true;beep(523);beep(659,.15);beep(784,.3);beep(1046,.45);confettiT=6;
@@ -139,14 +133,16 @@ function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에�
 function interact(){if(mode==='play')near?.fn()}
 
 /* ===== 9. 이동 ===== */
-function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of solids)if(b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;return g}
+const activeSolids=()=>inRoom?.library?LIB_SOLIDS:solids;
+function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of activeSolids())if(b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;return g}
 const hit=(b,x,z,y)=>insideSolid(b,x,z,.33)&&b.y1>y+.55&&b.y0<y+1.7;
 function push(dx,dz){
   for(const[ax,az]of[[dx,0],[0,dz]]){
     const x=P.x+ax,z=P.z+az;
-    if(solids.some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
-    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)?.4:.06))continue}
-    if(!inRoom&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
+    if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
+    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
+    if(inRoom?.library&&grounded&&P.y-ground(x,z,P.y)>1.0)continue;
+    if((!inRoom||inRoom?.library)&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
     P.x=x;P.z=z}
   if(!inRoom){P.x=clamp(P.x,X0+2,X1-2);P.z=clamp(P.z,Z0+2,Z1-2)}}
 let walkT=0,windSaid=false;
@@ -154,7 +150,7 @@ function move(dt){
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy[1],r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy[0];
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
-  let speed=(inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
+  let speed=(inRoom?.library?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
   const moving=len>.08;
   if(moving){
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
@@ -179,13 +175,15 @@ function cam(dt){
   const dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch);
   if(!inRoom){for(let t=1;t<=zoom;t+=.4){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(y<height(x,z)+.3||solids.some(b=>b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3])){dist=Math.max(1.2,t-.6);break}}}
   if(inRoom?.rc){dist=Math.min(dist,4.5);for(let t=.22;t<=dist;t+=.18){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1)){dist=Math.max(.12,t-.26);break}}}
+  if(inRoom?.library){dist=Math.min(dist,4.8);for(let t=.22;t<=dist;t+=.20){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(LIB_SOLIDS.some(b=>insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1)){dist=Math.max(.12,t-.26);break}}}
   want.set(look.x+dx*dist,look.y+dy*dist,look.z+dz*dist);
-  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc?inRoom.ceiling-.15:6)}
+  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc||inRoom.library?inRoom.ceiling-.15:6)}
   else want.y=Math.max(want.y,height(want.x,want.z)+.4);
   if(snapCam){camera.position.copy(want);snapCam=false}else camera.position.lerp(want,1-Math.exp(-dt*14));
-  camera.lookAt(look);me.visible=!(inRoom?.rc&&camera.position.distanceTo(look)<1.0)}
+  camera.lookAt(look);me.visible=!((inRoom?.rc||inRoom?.library)&&camera.position.distanceTo(look)<1.0)}
 const day=new T3.Color(0x9fc7ea),dusk=new T3.Color(0xf0a37a),night=new T3.Color(0x0d1530),sky=new T3.Color();
 function world(dt,t){
+  LIB_INTERIOR.visible=!!inRoom?.library;
   for(const [s,w,h] of worldSigns){const d=camera.position.distanceTo(s.position);const k=Math.min(1,d/45);s.scale.set(w*k,h*k,1);s.visible=d<210;}
   const h=S_.T,nightK=h<5||h>=20?1:h<7?(7-h)/2:h>18?(h-18)/2:0,duskK=Math.max(0,1-Math.abs(h-18.3)/1.8,1-Math.abs(h-6)/1.3);
   sky.copy(day).lerp(night,nightK).lerp(dusk,duskK*.75);scene.background.copy(sky);scene.fog.color.copy(sky);
@@ -204,7 +202,7 @@ function step(dt,t){
   if(mode==='play'){S_.T=(S_.T+dt/40)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
   if(mode==='title'){const a=t*.045;camera.position.set(Math.sin(a)*65,48,Math.cos(a)*65);camera.lookAt(0,7,0)}else cam(dt);
   world(dt,t);if(mode!=='title'){findNear();slowT-=dt;if(slowT<=0){slowT=.1;drawMini();updateGuide();
-    $('place').textContent=inRoom?inRoom.name:inStair(P.x,P.z)?`78계단  ${stepNumber(P.x,P.z)} / 78`:AREAS.find(a=>a[1](P))[0];
+    $('place').textContent=inRoom?.library?inRoom.name+' · '+libWhichFloor(P.y)+'층':inRoom?inRoom.name:inStair(P.x,P.z)?`78계단  ${stepNumber(P.x,P.z)} / 78`:AREAS.find(a=>a[1](P))[0];
     const hh=S_.T|0,mm=(S_.T%1*60)|0;$('clock').textContent=`${String(hh).padStart(2,'0')}:${String(mm-mm%10).padStart(2,'0')}`}}
   renderer.render(scene,camera)}
 function tick(ms){const dt=Math.min(.05,(ms-last)/1000);last=ms;step(dt,ms/1000);requestAnimationFrame(tick)}

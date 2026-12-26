@@ -13,6 +13,7 @@ const mapCv=document.createElement('canvas');mapCv.width=GW;mapCv.height=GH;
  for(const seg of stairSegments){const p=stRect((seg.start+seg.end)/2,0,ST_W,seg.end-seg.start);fillPoly(g,p,seg.landing?'#f1eee5':'#ccc9bd')}
  fillPoly(g,stRect(TOWER_A,TOWER_B,SHAFT_WIDTH,SHAFT_DEPTH),'#475569');
  fillPoly(g,DECK_OUTLINE,'#8194a6');
+ strokePath(g,[LIB_BRIDGE_START,LIB_BRIDGE_END],5.1,'#c9c5b7');
 }
 const mini=$('mini').getContext('2d'),roomIDs=['dorm','jigok','library','tongjip','union'];
 function stampPoint(s){if(typeof s[2]==='number')return [s[2],s[3]];const d=DOORS[s[2].split(':')[1]];return [d[0],d[2]]}
@@ -20,6 +21,7 @@ function currentPoint(){return inRoom?[(backTo||DORM_OUT)[0],(backTo||DORM_OUT)[
 function drawMarker(g,x,z,got,rad=8,num=null){g.beginPath();g.arc(mx(x),mz(z),rad,0,Math.PI*2);g.fillStyle=got?'#c8102e':'#fff';g.fill();g.lineWidth=rad*.24;g.strokeStyle=got?'#fff':'#c8102e';g.stroke();
  if(num!==null){g.fillStyle=got?'#fff':'#c8102e';g.font='800 '+rad*1.2+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(num,mx(x),mz(z)+.5)}}
 function drawMini(){
+ if(inRoom?.library){libraryMini(mini);return}
  const[x,z]=currentPoint(),v=230*S;
  mini.fillStyle='#dce5d1';mini.fillRect(0,0,320,320);mini.save();mini.translate(160,160);mini.scale(320/v,320/v);mini.translate(-mx(x),-mz(z));mini.drawImage(mapCv,0,0);
  STAMPS.forEach(s=>drawMarker(mini,...stampPoint(s),S_.got[s[0]],10));
@@ -27,7 +29,7 @@ function drawMini(){
  mini.fillStyle='#25374b';mini.font='800 21px system-ui';mini.textAlign='center';mini.fillText('N',160,25);
 }
 function nearestGoal(){const p=currentPoint();return STAMPS.filter(s=>!S_.got[s[0]]).map(s=>{const q=stampPoint(s);return {s,q,d:Math.hypot(q[0]-p[0],q[1]-p[1])}}).sort((a,b)=>a.d-b.d)[0]}
-function updateGuide(){const n=nearestGoal();if(!n){$('guide').textContent='스탬프 완료 · 노벨동산으로!';return}const [x,z]=currentPoint(),dx=n.q[0]-x,dz=n.q[1]-z,direction=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)+Math.PI*2)/(Math.PI/4))%8];$('guide').textContent='다음 명소  '+n.s[1]+' · '+Math.round(n.d)+'m '+direction}
+function updateGuide(){if(inRoom?.library){$('guide').textContent='1층 정문 · 5층 연결 보행교 · E 승강기';return}const n=nearestGoal();if(!n){$('guide').textContent='스탬프 완료 · 노벨동산으로!';return}const [x,z]=currentPoint(),dx=n.q[0]-x,dz=n.q[1]-z,direction=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)+Math.PI*2)/(Math.PI/4))%8];$('guide').textContent='다음 명소  '+n.s[1]+' · '+Math.round(n.d)+'m '+direction}
 function openMap(){
  if(mode!=='play')return;mode='panel';for(const k in keys)keys[k]=0;
  $('sheet').innerHTML='<div class="map-head"><div><b>캠퍼스 지도</b><small>빨간 마커는 방문 완료 · 방문한 명소로 이동 가능</small></div><button id="close">닫기</button></div><div class="cols"><div><div class="map-controls"><button id="zoomOut" aria-label="지도 축소">−</button><button id="zoomFit">전체</button><button id="zoomIn" aria-label="지도 확대">＋</button></div><div class="mapframe" id="mapframe"><canvas id="big" width="'+GW+'" height="'+GH+'"></canvas></div></div><ul id="stamps"></ul></div><div class="map-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a> · 갈색 건물은 제공된 지도에서 추정한 윤곽</div>';

@@ -255,6 +255,7 @@ function flatPoly(pts,y,c){
  const geo=new T3.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);mesh(geo,typeof c==='number'?mat(c):c,0,y,0);
 }
 for(const b of DATA.buildings){
+ if(b.kind==='library'){createLibraryExterior(b);continue}
  const pts=b.pts,[x,z]=avg(pts),groundMin=Math.min(...pts.map(([x,z])=>land(x,z))),base=(TERRAIN.buildingBase[b.id]??groundMin)-.15,top=base+b.h;
  // A small plinth fills any residual gap beneath buildings fitted to a sloping pad.
  if(groundMin<base-.10){
@@ -268,12 +269,6 @@ for(const b of DATA.buildings){
  const glass=['library','glass'].includes(b.kind),c=glass?0x72aeb8:b.kind==='dormitory'?0xad7659:b.kind==='pub'?0x845d3d:b.kind==='apartments'?0xd2c1ad:b.kind==='gymnasium'?0xb2bdc3:0xb87962;
  facadeMesh(pts,base,top-base,c,glass);flatPoly(pts,top+.04,glass?0x555e62:0x9a9890);polySolid(pts,base-3,top);
  if(b.name&&!/^\d+$/.test(b.name)&&!/^posville/.test(b.name))sign(b.name.replace('포항산업과학연구원 ','RIST '),x,top+2.8,z,b.kind==='dormitory'?.64:.8);
- // Library: curved glass facade, horizontal white fins, broad overhanging cap.
- if(b.kind==='library'){
-  for(let y=base+3.2;y<top;y+=3.5)for(let i=0;i<pts.length;i++){const a=pts[i],q=pts[(i+1)%pts.length];beam([a[0],y,a[1]],[q[0],y,q[1]],.095,0xc9d3d1)}
-  const cap=pts.map(p=>[x+(p[0]-x)*1.06,z+(p[1]-z)*1.06]);flatPoly(cap,top+.35,0x959c9b);
-  for(let i=0;i<pts.length;i+=2){const p=pts[i];box(p[0],base+(top-base)/2,p[1],.35,top-base,.35,0xc4cbc9)}
- }
  for(const [id,bid] of Object.entries(DOORDEF))if(bid===b.id){
   const d=doorGeom[id],y=height(d.x,d.z),o=box(d.mx+d.dx*.14,y+1.5,d.mz+d.dz*.14,3,3,.2,0x24383f);o.rotation.y=Math.atan2(d.dx,d.dz);
   const canopy=box(d.mx+d.dx*1.3,y+3.2,d.mz+d.dz*1.3,4.1,.24,2.6,0xb51b32);canopy.rotation.y=o.rotation.y;
