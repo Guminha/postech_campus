@@ -262,15 +262,34 @@ function buildRCInteriors(){
   R.put(x,.72,z-1.04,1.12,.40,.09,rcWoodMat,false);
   R.put(x+side*.56,.65,z,.065,.37,2.10,rcWoodMat,false);
   R.put(x,1.03,z-1.02,.82,.05,.025,new T3.MeshBasicMaterial({color:0xffbe70}),false);
-  // Desk, chair, upper cabinets and dark vertical bookshelf.
-  R.put(x,.73,-2.16,1.12,.075,.61,rcWoodMat);
-  R.put(x+side*.41,0,-2.16,.26,.73,.56,0xe5e5df,false);
-  rcChair(R,x-side*.40,-1.80,side*Math.PI/2,0x333a40,false);
-  R.put(x,1.95,-2.50,1.11,.68,.37,0xe7e8e2,false);
-  for(const t of [-.26,.26])R.put(x+t,1.96,-2.30,.51,.65,.025,0xf0f0eb,false);
-  R.put(x,1.72,-2.5,1.12,.055,.40,rcWoodMat,false);
-  R.put(x+side*.49,1.17,-2.02,.23,1.02,.32,0x2e3135,false);
-  for(let q=0;q<3;q++)R.put(x+side*.49,1.22+q*.33,-1.99,.24,.035,.31,rcWoodMat,false);
+  // 좌우 벽을 바라보는 대칭형 책상: 창가와 침대 머리 사이에 세로로 놓고,
+  // 의자는 중앙 통로에서 각자의 측벽을 향한다. 모든 수납장의 문도 통로 쪽.
+  const deskX=side*2.14,deskZ=-2.095;
+  R.put(deskX,.73,deskZ,.67,.075,1.24,rcWoodMat);
+  // Window-end drawer pedestal, with the fronts directed into the center aisle.
+  R.put(deskX+side*.065,.0,-2.48,.53,.73,.43,0xe5e5df,false);
+  for(let j=0;j<3;j++){
+   R.put(side*1.924,.075+j*.212,-2.48,.035,.194,.405,0xf1f1eb,false);
+   R.put(side*1.899,.222+j*.212,-2.48,.037,.038,.153,0x7b8584,false);
+  }
+  // Slim support on the bed side; preserve the knee space in the center.
+  R.put(deskX,0,-1.51,.63,.73,.055,rcWoodMat,false);
+  rcChair(R,side*1.47,deskZ,-side*Math.PI/2,0x333a40,false);
+  // Wall-mounted cabinets and shelf, facing the chair instead of the bed.
+  const cabX=side*2.30,cabZ=-2.25;
+  R.put(cabX,1.95,cabZ,.37,.68,.96,0xe7e8e2,false);
+  for(const t of [-.24,.24]){
+   R.put(side*2.105,1.96,cabZ+t,.045,.65,.455,0xf0f0eb,false);
+   R.put(side*2.073,2.02,cabZ+t*.19,.04,.14,.034,0x8a9493,false);
+  }
+  R.put(cabX,1.73,cabZ,.42,.055,.96,rcWoodMat,false);
+  // Warm under-cabinet reading light.
+  R.put(side*2.17,1.737,cabZ,.03,.023,.74,new T3.MeshBasicMaterial({color:0xffd898}),false);
+  // Narrow dark bookshelf opens inward; individual shelves are visible from the aisle.
+  const bookZ=-1.59;
+  R.put(side*2.45,1.16,bookZ,.058,1.49,.30,0x303437,false);
+  for(const t of [-.14,.14])R.put(side*2.30,1.16,bookZ+t,.37,1.49,.04,0x2e3135,false);
+  for(let q=0;q<=4;q++)R.put(side*2.30,1.16+q*.36,bookZ,.37,.035,.30,rcWoodMat,false);
   // Clothes rail above each bed as in the supplied side photo.
   beam([R.cx+x-side*.35,2.21,z-.83],[R.cx+x-side*.35,2.21,z+.64],.024,0xb2b7b5);
   for(const bz of [z-.83,z+.64])beam([R.cx+x-side*.35,2.21,bz],[R.cx+x+side*.47,2.21,bz],.018,0xb2b7b5);
@@ -298,7 +317,7 @@ function buildRCInteriors(){
  beam([R.cx+1.22,1.38,.999],[R.cx+1.76,1.38,.999],.025,0xa1adb1);
  rcText(R,'개별 화장실',.715,2.46,1.9,-Math.PI/2,1.0,.19);
  spot(R.cx-.90,0,-.08,.85,'침대에서 쉬기',()=>talk('침대','언제까지 잘까?',[['아침 9시',()=>sleep(9)],['저녁 6시',()=>sleep(18)],['밤 10시',()=>sleep(22)],['취소']]));
- spot(R.cx+.52,0,-2.11,1.0,'책상 보기',()=>talk('책상 위 메모','RC 2인실. 캠퍼스의 스탬프를 모아 보자.'));
+ for(const side of [-1,1])spot(R.cx+side*.92,0,-2.10,.86,'책상 보기',()=>talk('책상 위 메모','RC 2인실. 캠퍼스의 스탬프를 모아 보자.'));
  // Corridor: white partitions, gray room doors, ceiling lights and a window at the end.
  const H=rcInterior('rcHall','21동 RC · 2층 복도',5,4.5,17.2);H.spawn=[0,5.9,Math.PI];
  rcWindow(H,0,-H.d/2+.06,0,3.15,1.95,1.55);
