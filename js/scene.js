@@ -33,7 +33,11 @@ const stairSegments=[];let cursor=0;
 for(let f=0;f<6;f++){for(let i=1;i<=13;i++){const n=f*13+i;stairSegments.push({start:cursor,end:cursor+TREAD,step:n,h:ST_RISE*n/78});cursor+=TREAD}
  if(f<5){stairSegments.push({start:cursor,end:cursor+LANDING,step:(f+1)*13,h:ST_RISE*(f+1)/6,landing:true});cursor+=LANDING}}
 const stairAt=a=>stairSegments.find(s=>a<s.end)||stairSegments.at(-1);
-const stairH=(x,z)=>stairAt(stCoord(x,z)[0]).h;
+const stepH=(x,z)=>stairAt(stCoord(x,z)[0]).h;
+// 걷는 높이는 디딤판 중심을 잇는 경사면(층계참은 평지). 계단 모양은 그대로 두고
+// 캐릭터와 카메라만 한 칸(15cm)씩 튀지 않고 매끄럽게 오르내린다.
+const stairFlights=Array.from({length:6},(_,f)=>{const t=stairSegments.filter(s=>!s.landing&&Math.floor((s.step-1)/13)===f);return[t[0].start,t.at(-1).end,ST_RISE*f/6]});
+const stairH=(x,z)=>{const a=stCoord(x,z)[0];let h=0;for(const[s0,s1,h0]of stairFlights){if(a<s0-TREAD/2)break;h=h0+clamp((a-s0+TREAD/2)/(s1-s0),0,1)*ST_RISE/6}return a<.8?lerp(land(x,z),h,clamp(a/.8,0,1)):h}; // 맨 아랫단은 지면과 이어 준다
 const stepNumber=(x,z)=>stairAt(stCoord(x,z)[0]).step;
 const height=(x,z)=>inStair(x,z)?stairH(x,z):land(x,z);
 const groundCv=document.createElement('canvas');groundCv.width=GW;groundCv.height=GH;
@@ -63,7 +67,7 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
 })();
 (function terrain(){
  const geo=new T3.PlaneGeometry(X1-X0,Z1-Z0,TERRAIN.nx-1,TERRAIN.nz-1);geo.rotateX(-Math.PI/2);geo.translate((X0+X1)/2,0,(Z0+Z1)/2);
- const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=land(x,z);if(inStair(x,z))y=Math.min(y,stairH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=land(x,z);if(inStair(x,z))y=Math.min(y,stepH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
  const t=new T3.CanvasTexture(groundCv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;mesh(geo,new T3.MeshLambertMaterial({map:t}),0,0,0);
 })();
 // A survey-derived 2km × 2km backdrop, smoothly joined to the playable map.

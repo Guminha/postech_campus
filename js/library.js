@@ -5,6 +5,34 @@ const LIB_IN_X=1200,LIB_R=35.8,LIB_HOLE=15.1,LIB_FH=4.2;
 const LIB_SOLIDS=[],LIB_FLOOR_NAMES=['1층 · 편의시설','2층 · 삼각서가 / POSTECH1986','3층 · 일반 열람실','4층 · 학술지 / 그룹스터디','5층 · 강의실 / 협업공간','6층 · 옥상정원'];
 const LIB_BRIDGE_START=[246.8,236.13],LIB_BRIDGE_END=[286.33,227.85];
 let LIB_INTERIOR=null,LIB_EXT=null,LIB_ROOM=null;
+/* ----- 아트리움 원형계단: 2F → 5F 한 줄로 이어지는 나선 (3·4F 층계참에서 내릴 수 있음) -----
+   각도 s는 2F 출발점(240°)에서 잰 값(도). 78° 오르막 + 18° 층계참을 반복하고 5F에서 끝난다. */
+const LIB_SPIRAL={start:240,flight:78,landing:18,end:286,ri:11.3,ro:14.75,edge:15.15,steps:26};
+const LIB_STRAIGHT={x:27,z0:-9,z1:1.2,w:4.2,steps:25}; // 1F → 2F 직선계단
+const libSpiralS=(x,z)=>{const s=((Math.atan2(z,x)*180/Math.PI-LIB_SPIRAL.start)%360+360)%360;return s>350?s-360:s};
+const libSpiralY=s=>{const{flight,landing,steps}=LIB_SPIRAL,pitch=flight+landing,half=flight/steps/2,k=Math.min(2,Math.max(0,Math.floor((s+half)/pitch)));return LIB_FH*(1+k+Math.max(0,Math.min(1,(s-k*pitch+half)/flight)))};
+const libSpiralLanding=s=>{const{flight,landing}=LIB_SPIRAL;return s>=3*flight+2*landing||(s%(flight+landing))>flight};
+// 계단 위의 걷는 높이(경사면). 계단이 아니면 null.
+function libStairHeight(wx,z){
+ const x=wx-LIB_IN_X,T=LIB_STRAIGHT;
+ if(Math.abs(x-T.x)<=T.w/2&&z>=T.z0&&z<=T.z1)return LIB_FH*Math.max(0,Math.min(1,((z-T.z0)/(T.z1-T.z0)*T.steps+.5)/T.steps));
+ const r=Math.hypot(x,z),s=libSpiralS(x,z),S=LIB_SPIRAL;
+ if(s<-1.5||s>S.end||r<S.ri||r>(libSpiralLanding(s)?S.edge:S.ro))return null;
+ return libSpiralY(s);
+}
+// 원형계단 위에서 입력 방향을 곡선 방향으로 맞춰 준다.
+function libSpiralGuide(p,dx,dz){
+ const x=p.x-LIB_IN_X,z=p.z,r=Math.hypot(x,z),s=libSpiralS(x,z),S=LIB_SPIRAL,top=s>3*S.flight+2*S.landing-2;
+ if(s<-1||s>S.end||r<S.ri||r>(top?16.6:S.ro)||Math.abs(p.y-libSpiralY(s))>.6)return null;
+ const l=Math.hypot(dx,dz)||1,a=Math.atan2(z,x),tx=-Math.sin(a),tz=Math.cos(a),ox=Math.cos(a),oz=Math.sin(a);
+ const along=(dx*tx+dz*tz)/l,out=(dx*ox+dz*oz)/l;
+ let dir=Math.abs(along)>.5?Math.sign(along):0;
+ if(top&&out<-.5&&r<14.4)dir=-1;           // 5F에서 안쪽으로 들어오면 내려가는 방향
+ if(!dir||(libSpiralLanding(s)&&out>.3&&!(top&&dir>0)))return null; // 층계참에서는 바깥으로 내릴 수 있다
+ const radial=Math.max(-1,Math.min(1.3,((top&&dir>0?17.2:13)-r)*.6));
+ let gx=tx*dir+ox*radial,gz=tz*dir+oz*radial;const n=Math.hypot(gx,gz);
+ return{dx:gx/n,dz:gz/n,angle:a};
+}
 const libFloorY=f=>(f-1)*LIB_FH;
 const libWhichFloor=y=>clamp(Math.round(y/LIB_FH)+1,1,6);
 const libPolar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
@@ -133,11 +161,14 @@ function buildLibraryInterior(){
   qd([a[0],y+.13,a[1]],[b[0],y+.13,b[1]],[b[0],y+1.04,b[1]],[a[0],y+1.04,a[1]],glass);
   ln([a[0],y+1.14,a[1]],[b[0],y+1.14,b[1]],.038,C.steel);
   for(let j=0;j<=n;j++){const t=j/n,x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t);bx(x,y+.59,z,.06,1.18,.06,C.steel)}
-  if(hard){const dx=b[0]-a[0],dz=b[1]-a[1];libCollisionBox((a[0]+b[0])/2,(a[1]+b[1])/2,.105,l,y,y+2.55,Math.atan2(dx,dz))}
+  if(hard){const dx=b[0]-a[0],dz=b[1]-a[1];libCollisionBox((a[0]+b[0])/2,(a[1]+b[1])/2,.105,l,y,y+2.55,Math.atan2(dx,dz));LIB_SOLIDS.at(-1).see=true}
  }
- const norm=a=>((a%360)+360)%360,nearAngle=(a,b,d)=>Math.abs(((a-b+540)%360)-180)<d;
- const flightStarts=[25,115,25,115]; // alternating inner stair flights; 2F->3F, ..., 5F->6F
- function opening(f,a){return (f>=2&&f<=5&&nearAngle(a,flightStarts[f-2],11))||(f>=3&&nearAngle(a,flightStarts[f-3]+63,11))}
+ const nearAngle=(a,b,d)=>Math.abs(((a-b+540)%360)-180)<d;
+ // 아트리움 원형 유리를 따라가는 구간. gaps(도, 반시계)를 뺀 호들을 돌려준다.
+ function arcsWithout(gaps){
+  const g=[...gaps].sort((a,b)=>a[0]-b[0]);return g.map(([,end],i)=>[end,i+1<g.length?g[i+1][0]:g[0][0]+360]);
+ }
+ const liftGap=[208,228],landingGap={3:[318,336],4:[54,72],5:[150,166]};
  function chair(x,y,z,angle){
   const at=(a,b)=>{const [u,v]=libRotate(a,b,angle);return [x+u,z+v]};
   bx(x,y+.46,z,.48,.095,.48,C.chair,angle);
@@ -178,10 +209,9 @@ function buildLibraryInterior(){
   if(f>=2&&f<=5){const band=new T3.RingGeometry(31.6,LIB_R-.12,80);band.rotateX(-Math.PI/2);mesh(band,new T3.MeshLambertMaterial({color:0x687778,side:T3.DoubleSide}),LIB_IN_X,y+.004,0,group)}
   if(f>=3){const fascia=new T3.CylinderGeometry(LIB_HOLE,LIB_HOLE,.55,80,1,true);mesh(fascia,whiteMat,LIB_IN_X,y-.18,0,group)}
   // White horizontal balcony fascia with glass balustrades around the atrium.
-  if(f>=3)for(let i=0;i<80;i++){
-   const a=i*360/80,b=(i+1)*360/80;
-   if(opening(f,(a+b)/2)||nearAngle((a+b)/2,218,10))continue;
-   rail(libPolar(LIB_HOLE,a*Math.PI/180),libPolar(LIB_HOLE,b*Math.PI/180),y);
+  if(f>=3)for(const [from,to] of arcsWithout(landingGap[f]?[liftGap,landingGap[f]]:[liftGap])){
+   const n=Math.ceil((to-from)/4.5);
+   for(let i=0;i<n;i++)rail(libPolar(LIB_HOLE,(from+(to-from)*i/n)*Math.PI/180),libPolar(LIB_HOLE,(from+(to-from)*(i+1)/n)*Math.PI/180),y);
   }
   // North corridor and southwest study-room wing; overlap the circular floor.
   const wings=f<=5;
@@ -229,37 +259,59 @@ function buildLibraryInterior(){
  const stairX=27,stairZ0=-9.0,stairZ1=1.2,stairW=4.2,ns=25;
  for(let i=0;i<ns;i++){
   const z=lerp(stairZ0,stairZ1,(i+.5)/ns),y=LIB_FH*(i+1)/ns,d=(stairZ1-stairZ0)/ns;
-  bx(stairX,y-.13,z,stairW,.26,d+.008,0xd3d1c7,0,true);
+  bx(stairX,y-.13,z,stairW,.26,d+.008,0xd3d1c7,0,true);LIB_SOLIDS.at(-1).step=true;
   bx(stairX,y+.014,z-d*.44,stairW,.025,.045,0xa9b3b1);
  }
  for(const s of [-1,1]){
   const x=stairX+s*(stairW/2+.09);
   ln([x,1.05,stairZ0],[x,LIB_FH+1.05,stairZ1],.052,C.steel);
   for(let i=0;i<=ns;i+=4){const t=i/ns;bx(x,LIB_FH*t+.53,lerp(stairZ0,stairZ1,t),.065,1.06,.065,C.steel)}
-  libCollisionBox(x,-4.4,.12,11,0,LIB_FH+2.6);
+  libCollisionBox(x,-4.4,.12,11,0,LIB_FH+2.6);LIB_SOLIDS.at(-1).see=true;
   rail([x,-9],[x,1],LIB_FH);
  }
  rail([24.5,-9.2],[29.5,-9.2],LIB_FH);
- // Four open curved flights connect 2F to 6F through the atrium.
- for(let f=2;f<=5;f++){
-  const y0=libFloorY(f),y1=y0+LIB_FH,a0=flightStarts[f-2]*Math.PI/180,a1=a0+63*Math.PI/180,n=26,ri=11.2,ro=14.8;
-  function landing(a,y,start){
-   const low=start?a-.17:a,high=start?a:a+.17;const p=[libPolar(ri,low),libPolar(17.3,low),libPolar(17.3,high),libPolar(ri,high)];slab(p,y,[],whiteMat,.25);
-   if(start)rail(p[0],p[1],y);else rail(p[2],p[3],y);rail(p[3],p[0],y);
+ // 2F → 5F 원형계단 하나. 6F로 가는 계단은 없고 승강기를 이용한다.
+ {
+  const S=LIB_SPIRAL,D=Math.PI/180,pitch=S.flight+S.landing,w=S.flight/S.steps,T=.32;
+  const pt=(r,s,y)=>{const [x,z]=libPolar(r,(S.start+s)*D);return [x,y,z]};
+  const side=new T3.MeshLambertMaterial({color:0xdedbd2,side:T3.DoubleSide});
+  const post=(r,s,y)=>{const p=pt(r,s,y);bx(p[0],y+.57,p[2],.05,1.14,.05,C.steel)};
+  // 경사 난간: 유리 + 손잡이 + 충돌벽
+  function slopeRail(r,s0,s1,y0,y1,posts=true){
+   const a=pt(r,s0,y0),b=pt(r,s1,y1);
+   qd([a[0],y0+.1,a[2]],[b[0],y1+.1,b[2]],[b[0],y1+1.02,b[2]],[a[0],y0+1.02,a[2]],glass);
+   ln([a[0],y0+1.12,a[2]],[b[0],y1+1.12,b[2]],.043,C.steel);if(posts)post(r,s0,y0);
+   const dx=b[0]-a[0],dz=b[2]-a[2];libCollisionBox((a[0]+b[0])/2,(a[2]+b[2])/2,.08,Math.hypot(dx,dz),y0-.08,y1+2.4,Math.atan2(dx,dz));LIB_SOLIDS.at(-1).see=true;
   }
-  landing(a0,y0,true);landing(a1,y1,false);
-  for(let i=0;i<n;i++){
-   const a=a0+(a1-a0)*i/n,b=a0+(a1-a0)*(i+1)/n,yy=y0+LIB_FH*(i+1)/n,p=[libPolar(ri,a),libPolar(ro,a),libPolar(ro,b),libPolar(ri,b)];
-   slab(p,yy,[],whiteMat,.24);
-   qd([p[0][0],yy-.23,p[0][1]],[p[1][0],yy-.23,p[1][1]],[p[1][0],yy,p[1][1]],[p[0][0],yy,p[0][1]],whiteMat);
-   for(const r of [ri,ro]){const q=libPolar(r,a),s=libPolar(r,b),h=y0+LIB_FH*i/n;
-    ln([q[0],h+1.07,q[1]],[s[0],yy+1.07,s[1]],.043,C.steel);
-    if(i%4===0)bx(q[0],h+.6,q[1],.05,1.2,.05,C.steel);
-    const dx=s[0]-q[0],dz=s[1]-q[1];libCollisionBox((q[0]+s[0])/2,(q[1]+s[1])/2,.08,Math.hypot(dx,dz),h-.08,yy+2.4,Math.atan2(dx,dz))}
+  for(let k=0;k<3;k++){
+   const base=libFloorY(k+2),from=k*pitch;
+   for(let i=0;i<S.steps;i++){
+    const a=from+i*w,b=a+w,y=base+LIB_FH*(i+1)/S.steps,h0=base+LIB_FH*i/S.steps,h1=y;
+    qd(pt(S.ri,a,y),pt(S.ro,a,y),pt(S.ro,b,y),pt(S.ri,b,y),whiteMat);                                   // 디딤판
+    qd(pt(S.ri,a,h0-.02),pt(S.ro,a,h0-.02),pt(S.ro,a,y),pt(S.ri,a,y),side);                              // 챌판
+    qd(pt(S.ri,a,h0-T),pt(S.ro,a,h0-T),pt(S.ro,b,h1-T),pt(S.ri,b,h1-T),side);                            // 아랫면
+    for(const r of [S.ri,S.ro]){
+     qd(pt(r,a,h0-T),pt(r,b,h1-T),pt(r,b,y),pt(r,a,y),whiteMat);                                         // 옆판
+     slopeRail(r,a,b,h0,h1,i%4===0);
+    }
+   }
+   // 층계참(3F·4F)과 5F 도착참: 바깥쪽이 해당 층 바닥과 이어진다.
+   const l0=from+S.flight,l1=k<2?from+pitch:S.end,y=libFloorY(k+3),n=4;
+   for(let i=0;i<n;i++){
+    const a=lerp(l0,l1,i/n),b=lerp(l0,l1,(i+1)/n);
+    qd(pt(S.ri,a,y),pt(S.edge,a,y),pt(S.edge,b,y),pt(S.ri,b,y),whiteMat);
+    qd(pt(S.ri,a,y-T),pt(S.edge,a,y-T),pt(S.edge,b,y-T),pt(S.ri,b,y-T),side);
+    qd(pt(S.ri,a,y-T),pt(S.ri,b,y-T),pt(S.ri,b,y),pt(S.ri,a,y),whiteMat);
+    slopeRail(S.ri,a,b,y,y,i===0);
+   }
   }
-  const a=libPolar(17.9,a0),b=libPolar(17.9,a1);
-  sg(f+'F → '+(f+1)+'F 아트리움 계단',a[0],y0+2.8,a[1],.46);
-  sg(f+'F ↓',b[0],y1+2.8,b[1],.42);
+  // 5F 도착참 끝막이
+  const y5top=libFloorY(5);rail(libPolar(S.ri,(S.start+S.end)*D),libPolar(S.edge,(S.start+S.end)*D),y5top);
+  const at=(s,r=13)=>pt(r,s,0);
+  let p=at(-4);sg('원형계단  2F → 5F',p[0],libFloorY(2)+2.9,p[2],.5);
+  p=at(pitch-9);sg('3F · 계속 올라가면 4F · 5F',p[0],libFloorY(3)+2.8,p[2],.42);
+  p=at(2*pitch-9);sg('4F · 계속 올라가면 5F',p[0],libFloorY(4)+2.8,p[2],.42);
+  p=at(S.end-8);sg('5F → 2F 원형계단',p[0],y5top+2.8,p[2],.46);
  }
  // 1F public concourse only; the rest is represented as closed service spaces.
  const y1=0;
@@ -298,10 +350,25 @@ function buildLibraryInterior(){
    desk(x,y,z,2.34,.90,ang);chair(u,y,v,ang);
    if(deg%24===0){const p=libPolar(33.9,a);bx(p[0],y+.83,p[1],.28,.09,.18,0x303a3d,ang)}
   }
-  if(f>=3)for(let deg=0;deg<360;deg+=11){
-   if(opening(f,deg)||nearAngle(deg,218,24)||f===5&&nearAngle(deg,270,60))continue;
-   const a=deg*Math.PI/180,ang=Math.PI/2-a,[x,z]=libPolar(16.45,a),[u,v]=libPolar(18.02,a);
-   desk(x,y,z,2.50,.68,ang,C.wood);chair(u,y,v,ang+Math.PI);
+  if(f>=3){ // 원형 유리를 따라 쭉 이어진 흰색 책상 (승강기·계단 출입구만 비움)
+   const gap=landingGap[f],gaps=[[204,232],f===5?[gap[0]-2,gap[1]+6]:[gap[0]-3,gap[1]+3]];
+   const white=new T3.MeshLambertMaterial({color:0xffffff,emissive:0x2a2a28,side:T3.DoubleSide});
+   const r0=15.24,r1=16.02,D=Math.PI/180;
+   for(const [from,to] of arcsWithout(gaps)){
+    const n=Math.ceil((to-from)/3);
+    for(let i=0;i<n;i++){
+     const a=(from+(to-from)*i/n)*D,b=(from+(to-from)*(i+1)/n)*D,P4=[libPolar(r0,a),libPolar(r1,a),libPolar(r1,b),libPolar(r0,b)];
+     const v=(k,h)=>[P4[k][0],y+h,P4[k][1]];
+     qd(v(0,.80),v(1,.80),v(2,.80),v(3,.80),white);qd(v(0,.73),v(1,.73),v(2,.73),v(3,.73),white); // 상판
+     qd(v(1,.73),v(2,.73),v(2,.80),v(1,.80),white);qd(v(0,.73),v(3,.73),v(3,.80),v(0,.80),white);
+     qd(v(0,.10),v(3,.10),v(3,.73),v(0,.73),white);                                               // 유리쪽 가림판
+     if(i===0)qd(v(0,.10),v(1,.73),v(1,.80),v(0,.80),white);
+     if(i===n-1)qd(v(3,.10),v(2,.73),v(2,.80),v(3,.80),white);
+     libSolid(P4,y,y+.80);
+    }
+    const seats=Math.max(1,Math.floor((to-from)/5.6));
+    for(let i=0;i<seats;i++){const a=(from+(to-from)*(i+.5)/seats)*D,[u,v]=libPolar(16.55,a);chair(u,y,v,Math.PI/2-a+Math.PI)}
+   }
   }
   // Bookshelves and study clusters in the broad annular zone; preserve a clear centre aisle.
   if(f<=4)for(let deg=12;deg<360;deg+=27){

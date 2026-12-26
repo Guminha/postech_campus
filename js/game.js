@@ -134,7 +134,8 @@ function interact(){if(mode==='play')near?.fn()}
 
 /* ===== 9. 이동 ===== */
 const activeSolids=()=>inRoom?.library?LIB_SOLIDS:solids;
-function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of activeSolids())if(b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;return g}
+function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of activeSolids())if(!b.step&&b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;
+ if(inRoom?.library){const h=libStairHeight(x,z);if(h!==null&&h<=y+.55&&h>g)g=h}return g}
 const hit=(b,x,z,y)=>insideSolid(b,x,z,.33)&&b.y1>y+.55&&b.y0<y+1.7;
 function push(dx,dz){
   for(const[ax,az]of[[dx,0],[0,dz]]){
@@ -151,10 +152,16 @@ function move(dt){
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
   let speed=(inRoom?.library?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
+  if(!inRoom&&inStair(P.x,P.z))speed*=.72; // 계단에서는 조금 천천히
   const moving=len>.08;
   if(moving){
-    const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
+    const fx=-Math.sin(yaw),fz=-Math.cos(yaw);let dx=fx*f-fz*r,dz=fz*f+fx*r;
+    // 도서관 원형계단: 진행 방향을 곡선에 맞추고 카메라도 함께 돌려 W만으로 이어서 걷는다.
+    const spiral=inRoom?.library?libSpiralGuide(P,dx,dz):null;
+    if(spiral){const l=Math.hypot(dx,dz);dx=spiral.dx*l;dz=spiral.dz*l}
     heading=Math.atan2(dx,dz);const n=Math.ceil(speed*dt/.3);for(let i=0;i<n;i++)push(dx*speed*dt/n,dz*speed*dt/n);
+    if(spiral){yaw-=wrapAngle(Math.atan2(P.z,P.x-LIB_IN_X)-spiral.angle);
+      if(f>.5&&!ptrs.size)yaw+=wrapAngle(Math.atan2(-spiral.dx,-spiral.dz)-yaw)*(1-Math.exp(-dt*2.5))}
     walkT+=dt*speed*1.6;
   }
   const windy=!inRoom&&Math.hypot(P.x-STORM[0],P.z-STORM[1])<18;
@@ -170,16 +177,33 @@ function move(dt){
   bike.visible=onBike;if(onBike){bike.position.copy(P);bike.rotation.y=heading;me.position.y+=.35}
   return windy}
 const look=new T3.Vector3(),want=new T3.Vector3();
+let camY=0,camDist=0;
+const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function camBlocked(x,y,z){
+  if(inRoom?.library)return LIB_SOLIDS.some(b=>!b.see&&insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1);
+  if(inRoom?.rc)return Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1);
+  if(inRoom)return false;
+  return y<height(x,z)+.3||solids.some(b=>b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3]);
+}
 function cam(dt){
-  look.set(P.x,P.y+(inRoom?.rc?1.57:1.7),P.z);let dist=zoom;
+  // 눈높이는 부드럽게 따라가고, 시선 방향은 yaw/pitch 그대로 유지해 화면이 끄덕이지 않게 한다.
+  const eye=P.y+(inRoom?.rc?1.57:1.7);
+  if(snapCam||Math.abs(eye-camY)>2.5)camY=eye;else camY+=(eye-camY)*(1-Math.exp(-dt*12));
+  look.set(P.x,camY,P.z);
   const dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch);
-  if(!inRoom){for(let t=1;t<=zoom;t+=.4){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(y<height(x,z)+.3||solids.some(b=>b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3])){dist=Math.max(1.2,t-.6);break}}}
-  if(inRoom?.rc){dist=Math.min(dist,4.5);for(let t=.22;t<=dist;t+=.18){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1)){dist=Math.max(.12,t-.26);break}}}
-  if(inRoom?.library){dist=Math.min(dist,4.8);for(let t=.22;t<=dist;t+=.20){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(LIB_SOLIDS.some(b=>insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1)){dist=Math.max(.12,t-.26);break}}}
-  want.set(look.x+dx*dist,look.y+dy*dist,look.z+dz*dist);
+  const max=inRoom?.rc?Math.min(zoom,4.5):inRoom?.library?Math.min(zoom,4.8):zoom;
+  const indoor=inRoom?.rc||inRoom?.library,step=indoor?.2:.4,blocked=t=>camBlocked(look.x+dx*t,look.y+dy*t,look.z+dz*t);
+  let dist=max;
+  for(let t=indoor?.22:1,clear=0;;t+=step){
+    const u=Math.min(t,max);
+    if(blocked(u)){let a=clear,b=u;for(let i=0;i<7;i++){const m=(a+b)/2;if(blocked(m))b=m;else a=m}dist=Math.max(indoor?.12:1.2,a-(indoor?.26:.6));break}
+    clear=u;if(u>=max)break}
+  // 장애물 앞에서는 빠르게 당기고, 풀릴 때는 천천히 물러난다.
+  if(snapCam)camDist=dist;else camDist+=(dist-camDist)*(1-Math.exp(-dt*(dist<camDist?22:4)));
+  want.set(look.x+dx*camDist,look.y+dy*camDist,look.z+dz*camDist);
   if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc||inRoom.library?inRoom.ceiling-.15:6)}
   else want.y=Math.max(want.y,height(want.x,want.z)+.4);
-  if(snapCam){camera.position.copy(want);snapCam=false}else camera.position.lerp(want,1-Math.exp(-dt*14));
+  camera.position.copy(want);snapCam=false;
   camera.lookAt(look);me.visible=!((inRoom?.rc||inRoom?.library)&&camera.position.distanceTo(look)<1.0)}
 const day=new T3.Color(0x9fc7ea),dusk=new T3.Color(0xf0a37a),night=new T3.Color(0x0d1530),sky=new T3.Color();
 function world(dt,t){
