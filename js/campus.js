@@ -13,15 +13,27 @@ const ST_W=12.4,ST_RISE=11.7,LANDING=1.2,TREAD=(ST_LEN-5*LANDING)/78;
 // 올라가는 방향(U) 기준 왼쪽은 -V.
 const STORM=stPoint(ST_LEN+16,-23),STAIR_GOAL=stPoint(ST_LEN+2,0);
 const TOWER_OSM_CENTER=avg(DATA.tower),TOWER_A=stCoord(...TOWER_OSM_CENTER)[0];
-// U: 78계단을 올라가는 방향. V: 타워에서 78계단을 바라보는 방향.
-// V를 향해 승강기에서 내리면 왼쪽(+U)은 교사 지역, 오른쪽(-U)은 전망대다.
-// 추정한 넓은 78계단과 보행교가 겹치지 않도록 타워 외관을 옆으로 소폭 보정.
-const SHAFT_WIDTH=5.4,SHAFT_DEPTH=7.0,DECK_WIDTH=4.8;
-const DECK_NEAR_B=-(ST_W/2+1.0),DECK_B=DECK_NEAR_B-DECK_WIDTH/2;
-const TOWER_B=DECK_B-DECK_WIDTH/2-SHAFT_WIDTH/2,TOWER_CENTER=stPoint(TOWER_A,TOWER_B);
-const TOWER_Y=ST_RISE,DECK_START=TOWER_A-9.5,DECK_END=ST_LEN+5;
+// U: 기숙사에서 78계단 위쪽을 보는 방향. V: 그 방향에서 오른쪽.
+// 아래서 보면 [검은 승강기 타워] [전망 보행교] [78계단] 순서다.
+// 승강기 문은 +V를 향한다. 문에서 나오면 왼쪽(+U)은 교사 지역, 오른쪽(-U)은 전망대.
+const SHAFT_WIDTH=4.6,SHAFT_DEPTH=6.2,DECK_WIDTH=4.4;
+const DECK_NEAR_B=-(ST_W/2+1.15),DECK_B=DECK_NEAR_B-DECK_WIDTH/2;
+const LIFT_FACE_B=DECK_NEAR_B-DECK_WIDTH,TOWER_B=LIFT_FACE_B-SHAFT_WIDTH/2,TOWER_CENTER=stPoint(TOWER_A,TOWER_B);
+const TOWER_Y=ST_RISE,DECK_START=TOWER_A-8.8,DECK_END=ST_LEN+4.2;
+// 전망 끝은 타워보다 기숙사 쪽으로 돌출되며, 상부 연결 통로는 수평이다.
+// 각 단면은 [계단 방향 위치 a, 타워 쪽 가장자리 b, 하부 거더 깊이].
+// 타워 측 끝부분만 살짝 넓어져 사진의 전망 플랫폼 형태를 만든다.
+const DECK_PROFILE=[
+ [DECK_START,LIFT_FACE_B-1.25,.24],
+ [DECK_START+3.1,LIFT_FACE_B-1.25,.72],
+ [TOWER_A-3.45,LIFT_FACE_B,1.55],
+ [TOWER_A+2.9,LIFT_FACE_B,1.62],
+ [TOWER_A+12,LIFT_FACE_B,1.05],
+ [DECK_END,LIFT_FACE_B,.32]
+];
+const DECK_OUTLINE=[...DECK_PROFILE.map(([a,b])=>stPoint(a,b)),...DECK_PROFILE.slice().reverse().map(([a])=>stPoint(a,DECK_NEAR_B))];
 const TOWER_DECK=stPoint(DECK_START+2.5,DECK_B);
-const LIFT_FACE_B=TOWER_B+SHAFT_WIDTH/2,LIFT_EXIT_B=LIFT_FACE_B+2.6;
+const LIFT_EXIT_B=LIFT_FACE_B+2.3;
 const LIFT_EXIT=stPoint(TOWER_A,LIFT_EXIT_B),LIFT_HEADING=Math.atan2(V[0],V[1]);
 const FOUNTAIN=DATA.fountain,LIB=center('136182168'),PARK=DATA.park,POND=DATA.pond;
 const pointIn=(x,z,p)=>{let yes=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])yes=!yes}return yes};

@@ -12,7 +12,7 @@ const mapCv=document.createElement('canvas');mapCv.width=GW;mapCv.height=GH;
  for(const b of DATA.buildings){fillPoly(g,b.pts,b.source==='osm'?'#a3aab4':'#c5b5ab');trace(g,b.pts);g.closePath();g.strokeStyle='#faf8f3';g.lineWidth=1.4;g.stroke()}
  for(const seg of stairSegments){const p=stRect((seg.start+seg.end)/2,0,ST_W,seg.end-seg.start);fillPoly(g,p,seg.landing?'#f1eee5':'#ccc9bd')}
  fillPoly(g,stRect(TOWER_A,TOWER_B,SHAFT_WIDTH,SHAFT_DEPTH),'#475569');
- fillPoly(g,stRect((DECK_START+DECK_END)/2,DECK_B,DECK_WIDTH,DECK_END-DECK_START),'#8194a6');
+ fillPoly(g,DECK_OUTLINE,'#8194a6');
 }
 const mini=$('mini').getContext('2d'),roomIDs=['dorm','jigok','library','tongjip','union'];
 function stampPoint(s){if(typeof s[2]==='number')return [s[2],s[3]];const d=DOORS[s[2].split(':')[1]];return [d[0],d[2]]}

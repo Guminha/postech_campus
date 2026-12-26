@@ -57,6 +57,7 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
  for(const a of DATA.roads.filter(r=>['footway','path','steps','cycleway'].includes(r.kind)))strokePath(g,a.pts,a.w,'#d4cbb7');
  strokePath(g,[stPoint(-9),stPoint(ST_LEN+10)],ST_W+1.5,'#d9d7ce');
  // 기숙사 쪽 엘리베이터 문 앞으로 이어지는 포장 보행로.
+ fillPoly(g,[stPoint(TOWER_A-5.7,LIFT_FACE_B),stPoint(TOWER_A+3.7,LIFT_FACE_B),stPoint(TOWER_A+3.7,-1.1),stPoint(TOWER_A-5.7,-1.1)],'#d9d7ce');
  strokePath(g,[LIFT_EXIT,stPoint(TOWER_A,-3),stPoint(-1,0)],3.4,'#d9d7ce');
  strokePath(g,[stPoint(ST_LEN+4,0),stPoint(ST_LEN+8,-10),STORM],3.5,'#d4cbb7');
  for(const b of DATA.buildings)fillPoly(g,b.pts,'#b8b5ad');
@@ -103,64 +104,113 @@ for(const b of [-4.7,4.7])stHard(-3,b,land(...stPoint(-3,b))+.25,2.6,.5,.65,0xa6
 const stairSign=canvasTex(1024,192,g=>{g.fillStyle='#c8102e';g.font='900 130px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('POSTECH',512,102)});
 {const p=stPoint(-4.5,0),o=mesh(new T3.PlaneGeometry(6,1.15),new T3.MeshBasicMaterial({map:stairSign,transparent:true,side:T3.DoubleSide}),p[0],land(...p)+.78,p[1]);o.rotation.y=Math.atan2(U[0],U[1])+Math.PI}
 sign('78계단',...(()=>{const p=stPoint(0);return [p[0],land(...p)+4.2,p[1]]})(),.85);
-/* 해동78타워: 승강기 문은 두 층 모두 78계단 쪽(+V)을 향한다. */
-const shaftW=SHAFT_WIDTH,shaftD=SHAFT_DEPTH,shaftA=TOWER_A,shaftB=TOWER_B,shaftH=TOWER_Y+5.4;
-const shaftColor=0x303a40,metal=0x626d72,glass=new T3.MeshLambertMaterial({color:0x82b9cf,transparent:true,opacity:.38,side:T3.DoubleSide});
+/* ===== 해동78타워 V2: 기숙사 시점의 건축 외형과 동선 ===== */
+const shaftW=SHAFT_WIDTH,shaftD=SHAFT_DEPTH,shaftA=TOWER_A,shaftB=TOWER_B,shaftH=TOWER_Y+6.0;
+const metal=0x707b81,shaftColor=0x222b30;
+const deckGlass=new T3.MeshPhongMaterial({color:0x9fdaed,transparent:true,opacity:.25,side:T3.DoubleSide,shininess:95,specular:0xdaeff6,depthWrite:false});
+const bronze=[0x332f2e,0x564c42,0x847363,0xa69780,0x4a4947,0x20292e,0x65696b,0xb3a18a];
+const mirrorTex=canvasTex(128,256,(g,w,h)=>{
+ const grad=g.createLinearGradient(0,0,w,h);
+ grad.addColorStop(0,'#18252a');grad.addColorStop(.35,'#34484e');grad.addColorStop(.57,'#536773');grad.addColorStop(.7,'#253035');grad.addColorStop(1,'#151d21');
+ g.fillStyle=grad;g.fillRect(0,0,w,h);
+ g.fillStyle='#c7ac7c29';g.beginPath();g.moveTo(0,0);g.lineTo(w,40);g.lineTo(w,112);g.lineTo(0,65);g.fill();
+ g.fillStyle='#11191d50';g.fillRect(0,h*.7,w,h*.3);
+});
+const mirrorMat=new T3.MeshPhongMaterial({map:mirrorTex,shininess:88,specular:0x9dabae,color:0xd1dbe2});
+// 독립 승강기 기둥: 보행교 몸체에 묻히지 않고 계단 반대편(왼쪽)에서 지면부터 올라온다.
 stHard(shaftA,shaftB,shaftH/2,shaftW,shaftH,shaftD,shaftColor);
-// 어두운 유리 및 불규칙한 금속 외장.
-const panelColors=[0x263e43,0x59656a,0x9c9990,0xbeb4a5,0x454e50,0x728083];
-for(let y=.45,iy=0;y<shaftH-1;y+=1.75,iy++)for(const side of [-1,1]){
- for(let n=-1;n<=1;n++)stBox(shaftA+n*2.23,shaftB+side*(shaftW/2+.025),y+.8,.045,1.68,2.16,panelColors[(iy*5+(n+1)*3+(side+1))%panelColors.length]);
- for(let n=-1;n<=1;n++)stBox(shaftA+side*(shaftD/2+.025),shaftB+n*1.72,y+.8,1.65,1.68,.045,panelColors[(iy*3+(n+1)*5+(side+1))%panelColors.length]);
+// 양 옆 및 뒤는 어두운 금속 바탕에 세로로 엇갈린 브론즈 패널.
+for(const side of [-1,1]){
+ for(let n=0;n<4;n++){
+ const bw=shaftW/4,bb=shaftB-shaftW/2+(n+.5)*bw;
+ let y=0,j=0;
+ while(y<shaftH-.14){const h=Math.min(1.25+((n*3+j*5+(side+1))%4)*.32,shaftH-y-.08);if(h<=0)break;
+ stBox(shaftA+side*(shaftD/2+.028),bb,y+h/2,bw-.035,h-.035,.065,bronze[(n*7+j*3+(side+1))%bronze.length]);y+=h;j++}
+ }
 }
-stBox(shaftA,shaftB,shaftH+.12,shaftW+.12,.24,shaftD+.12,metal);
-// 전망대는 승강기 문에서 오른쪽(-U), 교사 지역 보행교는 왼쪽(+U).
-const da=(DECK_START+DECK_END)/2,db=DECK_B,deckW=DECK_WIDTH,deckD=DECK_END-DECK_START;
-stHard(da,db,TOWER_Y-.35,deckW,.7,deckD,metal);
-stBox(da,db,TOWER_Y-.04,deckW-.13,.12,deckD-.12,0xc6c4bd);
-function deckRail(a0,a1,b){
- if(a1-a0<.1)return;
- const a=(a0+a1)/2,d=a1-a0;
- stHard(a,b,TOWER_Y+.58,.12,1.17,d,glass);
- stBox(a,b,TOWER_Y+1.22,.09,.1,d,0x687377);
- for(let q=a0+.18;q<a1;q+=2.3)stBox(q,b,TOWER_Y+.57,.075,1.15,.075,metal);
+for(let n=0;n<5;n++){
+ const d=shaftD/5,a=shaftA-shaftD/2+(n+.5)*d;let y=0,j=0;
+ while(y<shaftH-.13){const h=Math.min(1.2+((n*5+j*3)%4)*.38,shaftH-y-.08);if(h<=0)break;
+ stBox(a,shaftB-shaftW/2-.028,y+h/2,.065,h-.035,d-.035,bronze[(n*5+j*7)%bronze.length]);y+=h;j++}
 }
-// 정면(78계단 쪽)의 유리 난간은 연속. 승강기 문이 있는 뒤쪽 난간만 출입구 폭만큼 끊는다.
-deckRail(DECK_START,DECK_END,DECK_NEAR_B-.08);
-const innerB=LIFT_FACE_B+.08,doorGap=1.48;
-deckRail(DECK_START,TOWER_A-doorGap,innerB);
-deckRail(TOWER_A+doorGap,DECK_END,innerB);
-stHard(DECK_START+.05,db,TOWER_Y+.58,deckW,1.15,.12,glass);
-stBox(DECK_START+.05,db,TOWER_Y+1.22,deckW,.1,.09,metal);
-// 교사 지역 방향의 끝은 난간 없이 자연스럽게 지면과 연결된다.
-{const p=stPoint(TOWER_A+6,db),q=stPoint(TOWER_A+13,db);
- beam([p[0],land(...p)+.12,p[1]],[q[0],TOWER_Y-.65,q[1]],.32,0xc2c8c9)}
-// 아래층과 위층의 실제 문: 동일한 평면 좌표·동일한 바라보는 방향.
+// 78계단 쪽 정면: 길게 이어지는 어두운 반사 유리와 금속 수직 프레임.
+stBox(shaftA,LIFT_FACE_B+.045,shaftH/2,.09,shaftH-.18,shaftD-.13,mirrorMat);
+for(let i=0;i<4;i++)stBox(shaftA-shaftD/2+.12+i*(shaftD-.24)/3,LIFT_FACE_B+.125,shaftH/2,.22,shaftH-.08,.26,bronze[i%2?2:5]);
+for(let y=3.6;y<shaftH;y+=3.15)stBox(shaftA,LIFT_FACE_B+.10,y,.13,.075,shaftD-.12,0x63696c);
+stBox(shaftA,shaftB,shaftH+.10,shaftW+.20,.22,shaftD+.18,0x464d50);
+// 전망 보행교: 아래쪽으로 깊어지는 강철 거더와 넓은 캔틸레버 끝. 상부는 평평한 보행면.
+function deckSection(a,b,y){const p=stPoint(a,b);return [p[0],y,p[1]]}
+const bridgeSide=new T3.MeshPhongMaterial({color:0x68737a,shininess:38,specular:0x929ca1,side:T3.DoubleSide});
+const bridgeBottom=new T3.MeshLambertMaterial({color:0x606a73,emissive:0x22292e,emissiveIntensity:.35,side:T3.DoubleSide});
+const bridgeFloor=new T3.MeshLambertMaterial({color:0xd4d4ce,side:T3.DoubleSide});
+function quad(p,q,r,s,m){
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute([...p,...q,...r,...p,...r,...s],3));g.computeVertexNormals();return mesh(g,m,0,0,0)
+}
+for(let i=0;i<DECK_PROFILE.length-1;i++){
+ const [a,bi,h]=DECK_PROFILE[i],[c,bj,k]=DECK_PROFILE[i+1],y=TOWER_Y;
+ const p=deckSection(a,bi,y),q=deckSection(c,bj,y),r=deckSection(c,DECK_NEAR_B,y),s=deckSection(a,DECK_NEAR_B,y);
+ const pp=deckSection(a,bi,y-h),qq=deckSection(c,bj,y-k),rr=deckSection(c,DECK_NEAR_B,y-k),ss=deckSection(a,DECK_NEAR_B,y-h);
+ quad(p,q,r,s,bridgeFloor);quad(pp,ss,rr,qq,bridgeBottom);
+ quad(p,pp,qq,q,bridgeSide);quad(s,r,rr,ss,bridgeSide);
+ if(i===0)quad(p,s,ss,pp,bridgeSide);
+ if(i===DECK_PROFILE.length-2)quad(q,qq,rr,r,bridgeSide);
+ polySolid([stPoint(a,bi),stPoint(c,bj),stPoint(c,DECK_NEAR_B),stPoint(a,DECK_NEAR_B)],y-Math.max(h,k),y);
+ // 금속 거더의 이음부 및 상부 보행면 가장자리.
+ for(let t=.08;t<1;t+=2.0/(c-a)){
+  const u=a+(c-a)*t,bb=lerp(bi,bj,t),hh=lerp(h,k,t);
+  for(const edge of [bb,DECK_NEAR_B])beam(deckSection(u,edge,y-.03),deckSection(u,edge,y-hh+.03),.012,0x919ba0);
+ }
+}
+function glassRail(a0,b0,a1,b1){
+ const d=Math.hypot(a1-a0,b1-b0);if(d<.03)return;
+ const y=TOWER_Y,dx=a1-a0,db=b1-b0,na=-db/d*.055,nb=dx/d*.055;
+ polySolid([stPoint(a0+na,b0+nb),stPoint(a1+na,b1+nb),stPoint(a1-na,b1-nb),stPoint(a0-na,b0-nb)],y,y+1.20);
+ const count=Math.max(1,Math.ceil(d/1.85));
+ for(let i=0;i<count;i++){
+  const t=i/count,u=(i+1)/count,at=lerp(a0,a1,t),bt=lerp(b0,b1,t),au=lerp(a0,a1,u),bu=lerp(b0,b1,u);
+  quad(deckSection(at,bt,y+.13),deckSection(au,bu,y+.13),deckSection(au,bu,y+1.15),deckSection(at,bt,y+1.15),deckGlass);
+  const p=stPoint(at,bt);box(p[0],y+.61,p[1],.068,1.22,.068,0x899498);
+ }
+ beam(deckSection(a0,b0,y+1.18),deckSection(a1,b1,y+1.18),.036,0x9eafb4);
+ beam(deckSection(a0,b0,y+.09),deckSection(a1,b1,y+.09),.028,0x89969b);
+}
+glassRail(DECK_START,DECK_NEAR_B,DECK_END,DECK_NEAR_B);
+glassRail(DECK_START,DECK_PROFILE[0][1],DECK_START,DECK_NEAR_B);
+for(let i=0;i<DECK_PROFILE.length-1;i++){
+ const [a,b]=DECK_PROFILE[i],[c,d]=DECK_PROFILE[i+1];
+ // 상부 출입문 앞만 열고 나머지 타워 쪽 난간은 모두 유지한다.
+ for(const [u,v] of [[a,Math.min(c,shaftA-1.48)],[Math.max(a,shaftA+1.48),c]])if(v>u+.02)glassRail(u,lerp(b,d,(u-a)/(c-a)),v,lerp(b,d,(v-a)/(c-a)));
+}
+// 언덕의 기초에서 보행교 쪽으로 기울어진 은회색 지지대(사진의 사선 기둥).
+for(const b of [DECK_B-.9,DECK_B+.9]){
+ const a=TOWER_A+6.2,c=TOWER_A+15.8,p=stPoint(a,b),q=stPoint(c,b),base=land(...p);
+ stBox(a,b,base+.11,.86,.32,.86,0x9b9f9b);
+ beam([p[0],base+.22,p[1]],[q[0],TOWER_Y-1.02,q[1]],.25,0xaeb8bc);
+}
+// 지상 포장 면을 타워에서 계단 하단까지 넓혀 돌출 보행교 아래를 통행할 수 있게 한다.
 const LIFT_LOW_Y=height(...LIFT_EXIT);
 function makeLiftDoor(y,floorLabel){
- const a=shaftA,b=LIFT_FACE_B+.08;
- stBox(a,b,y+1.42,.16,2.84,2.75,0x232f33);
- stBox(a,b+.08,y+1.32,.09,2.5,2.39,0x6f797b);
+ const a=shaftA,b=LIFT_FACE_B+.14;
+ stBox(a,b,y+1.46,.14,2.92,2.88,0x1c2428);
+ stBox(a,b+.08,y+1.35,.088,2.58,2.42,0x48575d);
  for(const side of [-1,1]){
-  stBox(a+side*.59,b+.14,y+1.32,.115,2.5,1.15,0xb2b9b8);
-  stBox(a+side*1.31,b+.18,y+1.41,.16,2.82,.16,0x9ba6a7);
+  stBox(a+side*.60,b+.14,y+1.35,.1,2.56,1.17,0xadb5b6);
+  stBox(a+side*1.34,b+.18,y+1.46,.18,2.92,.19,0x69767b);
  }
- stBox(a,b+.16,y+2.73,.2,.18,2.76,0xb4bdbc);
- // 콜 버튼과 층 표시.
- stBox(a+1.58,b+.16,y+1.23,.19,.35,.19,0x263338);
- stBox(a+1.58,b+.27,y+1.28,.04,.10,.095,0xffd285);
- const tex=canvasTex(256,64,g=>{g.fillStyle='#263438';g.fillRect(0,0,256,64);g.fillStyle='#cce8ed';g.font='700 39px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(floorLabel,128,32)});
- const [x,z]=stPoint(a,b+.26),label=mesh(new T3.PlaneGeometry(1.4,.35),new T3.MeshBasicMaterial({map:tex}),x,y+2.94,z);
- label.rotation.y=LIFT_HEADING;
+ stBox(a,b+.17,y+2.78,.2,.24,2.88,0x778388);
+ stBox(a+1.62,b+.20,y+1.28,.18,.44,.22,0x202a2e);
+ stBox(a+1.62,b+.30,y+1.30,.045,.11,.10,0xe3c48b);
+ const tex=canvasTex(256,64,g=>{g.fillStyle='#202a2d';g.fillRect(0,0,256,64);g.fillStyle='#cce8ed';g.font='700 39px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(floorLabel,128,32)});
+ const [x,z]=stPoint(a,b+.28),label=mesh(new T3.PlaneGeometry(1.28,.32),new T3.MeshBasicMaterial({map:tex}),x,y+3.07,z);label.rotation.y=LIFT_HEADING;
 }
-makeLiftDoor(LIFT_LOW_Y,'1F');
-makeLiftDoor(TOWER_Y,'2F');
-// 안내 표식은 실제 보행 방향에 가깝게 배치한다.
+makeLiftDoor(LIFT_LOW_Y,'1F');makeLiftDoor(TOWER_Y,'2F');
+// 정면 위쪽의 시설명은 외벽에 고정, 방향 안내는 상부 통로 안쪽에 표시.
+const towerNameTex=canvasTex(512,96,g=>{g.fillStyle='#293337';g.fillRect(0,0,512,96);g.fillStyle='#e8e5db';g.font='700 48px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('해동78타워',256,48)});
+{const [x,z]=stPoint(shaftA,LIFT_FACE_B+.15),label=mesh(new T3.PlaneGeometry(3.7,.69),new T3.MeshBasicMaterial({map:towerNameTex}),x,shaftH-.62,z);label.rotation.y=LIFT_HEADING;}
 {const l=stPoint(TOWER_A+6,DECK_B),r=stPoint(DECK_START+2,DECK_B);
- sign('교사 지역 · 연결 통로',l[0],TOWER_Y+3.1,l[1],.65);
- sign('전망대',r[0],TOWER_Y+2.8,r[1],.65);
+ sign('교사 지역 · 연결 통로',l[0],TOWER_Y+2.2,l[1],.55);
+ sign('전망대',r[0],TOWER_Y+2.1,r[1],.55);
 }
-sign('해동78타워',TOWER_CENTER[0],shaftH+2.2,TOWER_CENTER[1],.85);
 const topWay=stPoint(ST_LEN+7,5);
 sign('교사 지역',topWay[0],land(...topWay)+3,topWay[1],.66);
 const bottomWay=stPoint(-6,5);
