@@ -11,10 +11,18 @@ const stCoord=(x,z)=>[(x-ST_BOTTOM[0])*U[0]+(z-ST_BOTTOM[1])*U[1],(x-ST_BOTTOM[0
 const stPoint=(a,b=0)=>[ST_BOTTOM[0]+U[0]*a+V[0]*b,ST_BOTTOM[1]+U[1]*a+V[1]*b];
 const ST_W=12.4,ST_RISE=11.7,LANDING=1.2,TREAD=(ST_LEN-5*LANDING)/78;
 // 올라가는 방향(U) 기준 왼쪽은 -V.
-const STORM=stPoint(ST_LEN+16,-23),STAIR_GOAL=stPoint(ST_LEN+2,0),TOWER_CENTER=avg(DATA.tower);
-const TOWER_A=stCoord(...TOWER_CENTER)[0],TOWER_B=stCoord(...TOWER_CENTER)[1];
-const TOWER_Y=ST_RISE,DECK_B=TOWER_B-4.3,DECK_START=TOWER_A-8,DECK_END=ST_LEN+5,DECK_WIDTH=6.6;
+const STORM=stPoint(ST_LEN+16,-23),STAIR_GOAL=stPoint(ST_LEN+2,0);
+const TOWER_OSM_CENTER=avg(DATA.tower),TOWER_A=stCoord(...TOWER_OSM_CENTER)[0];
+// U: 78계단을 올라가는 방향. V: 타워에서 78계단을 바라보는 방향.
+// V를 향해 승강기에서 내리면 왼쪽(+U)은 교사 지역, 오른쪽(-U)은 전망대다.
+// 추정한 넓은 78계단과 보행교가 겹치지 않도록 타워 외관을 옆으로 소폭 보정.
+const SHAFT_WIDTH=5.4,SHAFT_DEPTH=7.0,DECK_WIDTH=4.8;
+const DECK_NEAR_B=-(ST_W/2+1.0),DECK_B=DECK_NEAR_B-DECK_WIDTH/2;
+const TOWER_B=DECK_B-DECK_WIDTH/2-SHAFT_WIDTH/2,TOWER_CENTER=stPoint(TOWER_A,TOWER_B);
+const TOWER_Y=ST_RISE,DECK_START=TOWER_A-9.5,DECK_END=ST_LEN+5;
 const TOWER_DECK=stPoint(DECK_START+2.5,DECK_B);
+const LIFT_FACE_B=TOWER_B+SHAFT_WIDTH/2,LIFT_EXIT_B=LIFT_FACE_B+2.6;
+const LIFT_EXIT=stPoint(TOWER_A,LIFT_EXIT_B),LIFT_HEADING=Math.atan2(V[0],V[1]);
 const FOUNTAIN=DATA.fountain,LIB=center('136182168'),PARK=DATA.park,POND=DATA.pond;
 const pointIn=(x,z,p)=>{let yes=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])yes=!yes}return yes};
 function edgeDist(x,z,p){let d=Infinity;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz))}return d}
@@ -36,7 +44,7 @@ const CLOCK=[doorGeom.union.x,doorGeom.union.z],PED_POS=[PARK[0],PARK[1]],STATUE
 const STAMPS=[
  ['st78','78계단',...STAIR_GOAL,5,'기숙사 쪽에서 78계단을 모두 올라왔어요. 왼쪽이 폭풍의 언덕입니다.'],
  ['storm','폭풍의 언덕',...STORM,9,'캠퍼스 언덕에서 바람을 느껴 봐요.'],
- ['tower','해동78타워 전망대',...TOWER_DECK,8,'승강기 또는 전망층에서 캠퍼스를 둘러봐요.',TOWER_Y],
+ ['tower','해동78타워 전망대',...TOWER_DECK,3.5,'승강기에서 나와 오른쪽 전망대에서 캠퍼스를 둘러봐요.',TOWER_Y],
  ['clock','학생회관 시계탑',...CLOCK,7,'학생회관에 도착했어요.'],
  ['fountain','중앙분수대',...FOUNTAIN,9,'캠퍼스 중앙분수대입니다.'],
  ['pedestal','미래의 과학자 좌대',...PED_POS,6,'노벨동산의 미래 과학자를 위한 자리.'],

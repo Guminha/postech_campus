@@ -11,7 +11,8 @@ const mapCv=document.createElement('canvas');mapCv.width=GW;mapCv.height=GH;
  strokePath(g,[stPoint(ST_LEN+4,0),stPoint(ST_LEN+8,-10),STORM],3.5,'#f3eee1');
  for(const b of DATA.buildings){fillPoly(g,b.pts,b.source==='osm'?'#a3aab4':'#c5b5ab');trace(g,b.pts);g.closePath();g.strokeStyle='#faf8f3';g.lineWidth=1.4;g.stroke()}
  for(const seg of stairSegments){const p=stRect((seg.start+seg.end)/2,0,ST_W,seg.end-seg.start);fillPoly(g,p,seg.landing?'#f1eee5':'#ccc9bd')}
- fillPoly(g,stRect((DECK_START+DECK_END)/2,DECK_B,DECK_WIDTH,DECK_END-DECK_START),'#626e7b');
+ fillPoly(g,stRect(TOWER_A,TOWER_B,SHAFT_WIDTH,SHAFT_DEPTH),'#475569');
+ fillPoly(g,stRect((DECK_START+DECK_END)/2,DECK_B,DECK_WIDTH,DECK_END-DECK_START),'#8194a6');
 }
 const mini=$('mini').getContext('2d'),roomIDs=['dorm','jigok','library','tongjip','union'];
 function stampPoint(s){if(typeof s[2]==='number')return [s[2],s[3]];const d=DOORS[s[2].split(':')[1]];return [d[0],d[2]]}
@@ -39,7 +40,7 @@ function openMap(){
  g.fillStyle='#25374b';g.font='800 30px system-ui';g.fillText('▲ N',GW-64,42);
  STAMPS.forEach((s,i)=>{const[id,name]=s,got=S_.got[id],li=document.createElement('li'),b=document.createElement('button');b.textContent=(got?'✓ ':'○ ')+(i+1)+'. '+name;if(got)b.className='got';
   if(!got){b.title='방문 후 빠른 이동 가능';b.disabled=true}
-  b.onclick=()=>{closePanel();if(id==='tower')warp(TOWER_DECK[0],TOWER_Y,TOWER_DECK[1],Math.PI,()=>inRoom=null);else if(typeof s[2]==='string'){const room=s[2].split(':')[1];enter(room,DOORS[room])}else{const [x,z]=stampPoint(s);let dest=id==='fountain'?[x,z+7]:id==='pedestal'?[x,z+2.6]:id==='statue'?[x,z+3]:[x,z];warp(dest[0],height(...dest),dest[1],Math.PI,()=>inRoom=null)}};
+  b.onclick=()=>{closePanel();if(id==='tower')warp(TOWER_DECK[0],TOWER_Y,TOWER_DECK[1],LIFT_HEADING,()=>inRoom=null);else if(typeof s[2]==='string'){const room=s[2].split(':')[1];enter(room,DOORS[room])}else{const [x,z]=stampPoint(s);let dest=id==='fountain'?[x,z+7]:id==='pedestal'?[x,z+2.6]:id==='statue'?[x,z+3]:[x,z];warp(dest[0],height(...dest),dest[1],Math.PI,()=>inRoom=null)}};
   li.append(b);$('stamps').append(li)});
  $('panel').hidden=false;$('close').onclick=closePanel;$('close').focus({preventScroll:true});
  const frame=$('mapframe'),cvMap=$('big');let zoomLevel=1;

@@ -13,15 +13,23 @@ const me=person(0xc8102e);
 const bike=new T3.Group();{const ring=new T3.TorusGeometry(.38,.06,6,18);for(const z of[-.6,.6])mesh(ring,0x222222,0,.44,z,bike).rotation.y=Math.PI/2;box(0,.7,0,.09,.09,1.1,0xf28c28,bike);box(0,.9,-.3,.09,.45,.09,0xf28c28,bike);box(0,1.0,.55,.09,.65,.09,0xf28c28,bike);box(0,1.32,.55,.6,.07,.07,0x333333,bike);box(0,1.12,-.3,.22,.09,.35,0x222222,bike)}
 scene.add(bike);bike.visible=false;
 const npcs=[];
-const NPC_POINTS=[stPoint(-8,-10),stPoint(ST_LEN+7,-9),STORM,[DOORS.dorm[0]+4,DOORS.dorm[2]+4],[C5_OUT.x,C5_OUT.z+4],[PED.x+3,PED.z+4],[CLOCK[0]-3,CLOCK[1]+4],[DOORS.library[0]-4,DOORS.library[2]+3],POND_GOAL,[FOUNTAIN[0]+9,FOUNTAIN[1]+4],[PARK[0]-7,PARK[1]+3],[DOORS.jigok[0]+3,DOORS.jigok[2]+3]];
+const NPC_POINTS=[stPoint(-9,-4),stPoint(ST_LEN+7,-9),STORM,[DOORS.dorm[0]+4,DOORS.dorm[2]+4],[C5_OUT.x,C5_OUT.z+4],[PED.x+3,PED.z+4],[CLOCK[0]-3,CLOCK[1]+4],[DOORS.library[0]-4,DOORS.library[2]+3],POND_GOAL,[FOUNTAIN[0]+9,FOUNTAIN[1]+4],[PARK[0]-7,PARK[1]+3],[DOORS.jigok[0]+3,DOORS.jigok[2]+3]];
 NPC_POINTS.forEach(([x,z],i)=>{
  const[who,line]=TIPS[i],o=person([0x3b6ea5,0x2e7d5b,0x6b4fa0,0xd98c2b,0x555b66,0xf0f0f0][i%6]),y=height(x,z);
  o.position.set(x,y,z);o.rotation.y=i*2;npcs.push(o);spot(x,y,z,2.5,who+'와 대화',()=>{o.rotation.y=Math.atan2(P.x-x,P.z-z);talk(who,line)});
 });
-const lower=stPoint(TOWER_A-5,TOWER_B+1),upper=stPoint(DECK_END+2,DECK_B);
-const floors=[['아래층 (기숙사 쪽)',lower[0],height(...lower),lower[1],Math.atan2(U[0],U[1])],['위층 (교사 쪽)',upper[0],height(...upper),upper[1],Math.atan2(-U[0],-U[1])],['전망대',TOWER_DECK[0],TOWER_Y,TOWER_DECK[1],Math.atan2(-U[0],-U[1])]];
-function lift(){talk('해동78타워','어느 층으로 갈까요?',[...floors.map(([n,x,y,z,a])=>[n,()=>warp(x,y,z,a,()=>inRoom=null)]),['취소']])}
-for(const [n,x,y,z] of floors){spot(x,y,z,4.5,'승강기 타기',lift);if(n!=='전망대')sign(n+' · 승강기',x,y+2.5,z,.55)}
+// 승강기에서 내리는 위치는 두 층 모두 동일한 평면 위치, 시선은 78계단 방향.
+const floors=[
+ ['아래층 (기숙사 쪽)',LIFT_EXIT[0],LIFT_LOW_Y,LIFT_EXIT[1],LIFT_HEADING],
+ ['위층 (교사 쪽)',LIFT_EXIT[0],TOWER_Y,LIFT_EXIT[1],LIFT_HEADING]
+];
+function lift(from){
+ const to=1-from,[n,x,y,z,a]=floors[to];
+ talk('해동78타워',from===0?'위층으로 올라갈까요?':'기숙사 쪽 아래층으로 내려갈까요?',[[to===1?'위층으로 올라가기':'아래층으로 내려가기',()=>warp(x,y,z,a,()=>{
+  inRoom=null;toast(to===1?'왼쪽: 교사 지역 연결 통로 · 오른쪽: 전망대':'정면 왼쪽: 78계단',3900);
+ })],['취소']])
+}
+floors.forEach(([n,x,y,z],i)=>spot(x,y,z,2.4,'승강기 타기',()=>lift(i)));
 
 spot(PED.x,PED.y,PED.z,3.8,'좌대 살펴보기',()=>{
   const n=Object.keys(S_.got).length;
@@ -191,7 +199,7 @@ function world(dt,t){
 function findNear(){near=null;let best=1e9;for(const s of spots){const d=Math.hypot(P.x-s.x,P.z-s.z);if(d<s.r&&Math.abs(P.y-s.y)<2.2&&d/s.r<best){best=d/s.r;near=s}}
   const b=$('prompt');b.hidden=!near||mode!=='play';if(near){const t=matchMedia('(pointer:coarse)').matches?near.label:'E · '+near.label;if(b.textContent!==t)b.textContent=t}}
 function stampCheck(){if(inRoom)return;for(const[id,n,x,z,r,msg,y]of STAMPS){if(typeof x!=='number'||S_.got[id])continue;
-  if(id==='tower'){if(Math.abs(P.y-TOWER_Y)<1.2&&Math.hypot(P.x-TOWER_DECK[0],P.z-TOWER_DECK[1])<10)collect(id)}else if(Math.hypot(P.x-x,P.z-z)<r&&Math.abs(P.y-height(x,z))<3)collect(id)}}
+  if(id==='tower'){if(Math.abs(P.y-TOWER_Y)<1.2&&Math.hypot(P.x-TOWER_DECK[0],P.z-TOWER_DECK[1])<r)collect(id)}else if(Math.hypot(P.x-x,P.z-z)<r&&Math.abs(P.y-height(x,z))<3)collect(id)}}
 const AREAS=[['78계단',p=>inStair(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
 let slowT=0,last=performance.now();
 function step(dt,t){
