@@ -61,6 +61,7 @@ postech-campus-project/
 ## 데이터 및 라이선스
 
 - 지도: © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright), ODbL 1.0. `data/campus-data.js`의 `source: "osm"` 건물, 도로 등의 추출 지리정보는 해당 라이선스를 따릅니다. `source: "reference"` 건물은 제공된 지도에서 근사한 별도 윤곽선입니다.
+- 지형 데이터: [국토지리정보원 국토정보플랫폼](https://map.ngii.go.kr/)에서 제공하는 2025년 수치지도(1:5,000)의 등고선 및 표고점 데이터를 활용하였습니다. 이를 기반으로 캠퍼스의 3D 지형을 구현하였으며, 일부 지형은 게임 플레이에 적합하도록 보정하였습니다.
 - 엔진: [Three.js r159](https://github.com/mrdoob/three.js/tree/r159), MIT License. 라이선스 전문은 `vendor/LICENSE.txt`에 있습니다.
 - 이 게임은 POSTECH의 공식 웹사이트나 공식 캠퍼스 안내 서비스가 아닙니다.
 - 별도의 게임 코드 배포 라이선스는 소유자가 결정할 사항으로, 임의로 부여하지 않았습니다.
