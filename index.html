@@ -21,7 +21,7 @@
   <div id="mapbox"><canvas id="mini" width="320" height="320" aria-label="지도 열기"></canvas><div id="clock"></div></div>
   <button id="prompt" hidden></button>
   <div id="keys"><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프 <b>E</b> 상호작용 <b>Q</b> 자전거 <b>M</b> 지도 <b>드래그</b> 시점</div>
-  <div id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자 · ODbL</a></div><div id="tools"><button id="mute">소리 끄기</button></div>
+  <div id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자 · ODbL</a> · <a href="https://map.ngii.go.kr/" target="_blank" rel="noopener">국토지리정보원 수치지도 (2025)</a></div><div id="tools"><button id="mute">소리 끄기</button></div>
   <div id="stick"><i></i></div>
   <div id="pad"><button id="bikeBtn">자전거</button><button id="run">달리기</button><button id="jump">점프</button></div>
 </div>
@@ -33,9 +33,11 @@
 <script defer src="vendor/three.min.js"></script>
 <script defer src="data/campus-data.js?v=rc1"></script>
 <script defer src="js/campus.js?v=rc1"></script>
+<script defer src="data/terrain-data.js?v=topo1"></script>
+<script defer src="js/terrain.js?v=topo1"></script>
 <script defer src="js/residence.js?v=rc2"></script>
-<script defer src="js/scene.js?v=rc1"></script>
+<script defer src="js/scene.js?v=topo1"></script>
 <script defer src="js/map.js?v=rc1"></script>
-<script defer src="js/game.js?v=rc1"></script>
+<script defer src="js/game.js?v=topo1"></script>
 </body>
 </html>

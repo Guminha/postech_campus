@@ -145,7 +145,8 @@ function push(dx,dz){
   for(const[ax,az]of[[dx,0],[0,dz]]){
     const x=P.x+ax,z=P.z+az;
     if(solids.some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
-    if(!inRoom){const rise=ground(x,z,P.y)-P.y;if(rise>Math.hypot(ax,az)*.8+(inStair(x,z)?.4:.05))continue}
+    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)?.4:.06))continue}
+    if(!inRoom&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
     P.x=x;P.z=z}
   if(!inRoom){P.x=clamp(P.x,X0+2,X1-2);P.z=clamp(P.z,Z0+2,Z1-2)}}
 let walkT=0,windSaid=false;

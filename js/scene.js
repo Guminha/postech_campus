@@ -7,7 +7,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=t=>{t=clamp(t,0,1);return t*t*
 const renderer=new T3.WebGLRenderer({canvas:cv,antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
 const scene=new T3.Scene(),camera=new T3.PerspectiveCamera(58,1,.2,1200);
-scene.fog=new T3.Fog(0x9fc7ea,150,520);scene.background=new T3.Color(0x9fc7ea);
+scene.fog=new T3.Fog(0x9fc7ea,220,850);scene.background=new T3.Color(0x9fc7ea);
 const hemi=new T3.HemisphereLight(0xdceeff,0x6b7a55,2.0),sun=new T3.DirectionalLight(0xfff2d8,1.9);
 sun.position.set(-60,120,80);scene.add(hemi,sun);
 const mats=new Map(),mat=c=>{if(!mats.has(c))mats.set(c,new T3.MeshLambertMaterial({color:c}));return mats.get(c)};
@@ -26,12 +26,8 @@ function sign(text,x,y,z,scale=1,parent=scene){
 /* ===== 3. 지형과 2026년 78계단 모형 ===== */
 const X0=-215,X1=565,Z0=-505,Z1=700,S=2;
 const GW=(X1-X0)*S,GH=(Z1-Z0)*S;
-const HILL=ST_RISE;
-function land(x,z){
- // 표고 자료는 제공되지 않아 계단을 기준으로 시각적 고도만 근사한다.
- const [a,b]=stCoord(x,z),t=(a+Math.min(12,Math.abs(b)*.13))/(ST_LEN+Math.min(24,Math.abs(b)*.23));
- return HILL*sm(t)+1.4*sm((z-330)/280);
-}
+// Survey-contour interpolation, shifted so the base of the stairs is y=0.
+const land=terrainElevation;
 const inStair=(x,z)=>{const[a,b]=stCoord(x,z);return a>=0&&a<=ST_LEN&&Math.abs(b)<=ST_W/2};
 const stairSegments=[];let cursor=0;
 for(let f=0;f<6;f++){for(let i=1;i<=13;i++){const n=f*13+i;stairSegments.push({start:cursor,end:cursor+TREAD,step:n,h:ST_RISE*n/78});cursor+=TREAD}
@@ -66,9 +62,24 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
  for(const [c,r] of [[FOUNTAIN,12],[PARK,4]]){g.fillStyle='#d1c9b6';g.beginPath();g.arc((c[0]-X0)*S,(c[1]-Z0)*S,r*S,0,Math.PI*2);g.fill()}
 })();
 (function terrain(){
- const geo=new T3.PlaneGeometry(X1-X0,Z1-Z0,260,400);geo.rotateX(-Math.PI/2);geo.translate((X0+X1)/2,0,(Z0+Z1)/2);
+ const geo=new T3.PlaneGeometry(X1-X0,Z1-Z0,TERRAIN.nx-1,TERRAIN.nz-1);geo.rotateX(-Math.PI/2);geo.translate((X0+X1)/2,0,(Z0+Z1)/2);
  const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=land(x,z);if(inStair(x,z))y=Math.min(y,stairH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
  const t=new T3.CanvasTexture(groundCv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;mesh(geo,new T3.MeshLambertMaterial({map:t}),0,0,0);
+})();
+// A survey-derived 2km × 2km backdrop, smoothly joined to the playable map.
+// The original movement boundary stays unchanged; the surrounding hills are scenery.
+(function outskirts(){
+ const d=OUTER_TERRAIN,loX=d.x0,hiX=d.x0+d.step*(d.nx-1),loZ=d.z0,hiZ=d.z0+d.step*(d.nz-1);
+ const patches=[[loX,hiX,loZ,Z0,2.5,10],[loX,hiX,Z1,hiZ,2.5,10],
+                [loX,X0,Z0,Z1,10,2.5],[X1,hiX,Z0,Z1,10,2.5]];
+ const material=new T3.MeshLambertMaterial({color:0x88a773});
+ for(const [ax,bx,az,bz,sx,sz] of patches){
+  const geo=new T3.PlaneGeometry(bx-ax,bz-az,Math.ceil((bx-ax)/sx),Math.ceil((bz-az)/sz));
+  geo.rotateX(-Math.PI/2);geo.translate((ax+bx)/2,0,(az+bz)/2);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++)p.setY(i,outskirtsElevation(p.getX(i),p.getZ(i)));
+  geo.computeVertexNormals();mesh(geo,material,0,0,0);
+ }
 })();
 function polySolid(pts,y0,y1){solids.push({x0:Math.min(...pts.map(p=>p[0])),x1:Math.max(...pts.map(p=>p[0])),z0:Math.min(...pts.map(p=>p[1])),z1:Math.max(...pts.map(p=>p[1])),y0,y1,pts})}
 function insideSolid(b,x,z,pad=0){if(x<b.x0-pad||x>b.x1+pad||z<b.z0-pad||z>b.z1+pad)return false;return !b.pts||pointIn(x,z,b.pts)||(pad>0&&edgeDist(x,z,b.pts)<pad)}
@@ -244,7 +255,14 @@ function flatPoly(pts,y,c){
  const geo=new T3.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);mesh(geo,typeof c==='number'?mat(c):c,0,y,0);
 }
 for(const b of DATA.buildings){
- const pts=b.pts,[x,z]=avg(pts),base=Math.min(...pts.map(([x,z])=>land(x,z)))-.15,top=Math.max(...pts.map(([x,z])=>land(x,z)))+b.h;
+ const pts=b.pts,[x,z]=avg(pts),groundMin=Math.min(...pts.map(([x,z])=>land(x,z))),base=(TERRAIN.buildingBase[b.id]??groundMin)-.15,top=base+b.h;
+ // A small plinth fills any residual gap beneath buildings fitted to a sloping pad.
+ if(groundMin<base-.10){
+  const foundationMat=new T3.MeshLambertMaterial({color:0x9b9990,side:T3.DoubleSide});
+  for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];
+   quad([p[0],groundMin-.30,p[1]],[q[0],groundMin-.30,q[1]],[q[0],base,q[1]],[p[0],base,p[1]],foundationMat);}
+  polySolid(pts,groundMin-.30,base);
+ }
  if(b.id==='d21'){createRCExterior(b,base);continue}
  if(b.kind==='dormitory'||b.name.startsWith('대학원생 아파트')){decorateOtherDorm(b,base,top);continue}
  const glass=['library','glass'].includes(b.kind),c=glass?0x72aeb8:b.kind==='dormitory'?0xad7659:b.kind==='pub'?0x845d3d:b.kind==='apartments'?0xd2c1ad:b.kind==='gymnasium'?0xb2bdc3:0xb87962;
@@ -275,7 +293,7 @@ const PED={x:PED_POS[0],z:PED_POS[1],y:height(...PED_POS)};
 box(PED.x,PED.y+.8,PED.z,1.8,1.6,1.8,0x55595f);solid(PED.x,PED.z,1.8,1.8,PED.y-1,PED.y+1.6);sign('미래의 한국 과학자',PED.x,PED.y+4.3,PED.z,.65);
 {const[x,z]=STATUE_POS,y=height(x,z);box(x,y+.7,z,2.4,1.4,2.4,0x77746e);box(x,y+2.3,z,1.1,1.8,.7,0x72614a);mesh(new T3.SphereGeometry(.45,12,10),0x72614a,x,y+3.6,z);solid(x,z,2.4,2.4,y-1,y+4);sign('설립이사장 조각상',x,y+5,z,.55)}
 for(const a of DATA.areas.filter(q=>q.kind==='water')){
- const h=land(...avg(a.pts))+.07;flatPoly(a.pts,h,new T3.MeshPhongMaterial({color:0x60a9c2,shininess:85,specular:0xb8e5ed,side:T3.DoubleSide}));
+ const h=(TERRAIN.waterLevel[a.id]??land(...avg(a.pts)))+.07;flatPoly(a.pts,h,new T3.MeshPhongMaterial({color:0x599eb8,shininess:42,specular:0x486c72,side:T3.DoubleSide}));
  polySolid(a.pts,h-3,h+1.2);
 }
 sign('지곡연못',POND[0],height(...POND)+3.3,POND[1],.85);sign('폭풍의 언덕',STORM[0],height(...STORM)+3.5,STORM[1],.85);
