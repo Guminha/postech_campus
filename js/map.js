@@ -9,7 +9,7 @@ const mapCv=document.createElement('canvas');mapCv.width=GW;mapCv.height=GH;
  for(const r of DATA.roads)strokePath(g,r.pts,r.w+1.6,'#b8c0b8');
  for(const r of DATA.roads)strokePath(g,r.pts,r.w,['footway','path','steps','cycleway'].includes(r.kind)?'#f3eee1':'#f7f7f2');
  strokePath(g,[stPoint(ST_LEN+4,0),stPoint(ST_LEN+8,-10),STORM],3.5,'#f3eee1');
- for(const b of DATA.buildings){fillPoly(g,b.pts,b.source==='osm'?'#a3aab4':'#c5b5ab');trace(g,b.pts);g.closePath();g.strokeStyle='#faf8f3';g.lineWidth=1.4;g.stroke()}
+ for(const b of DATA.buildings){fillPoly(g,b.pts,b.id==='d21'?'#d7a45c':b.source==='osm'?'#a3aab4':'#c5b5ab');trace(g,b.pts);g.closePath();g.strokeStyle='#faf8f3';g.lineWidth=1.4;g.stroke()}
  for(const seg of stairSegments){const p=stRect((seg.start+seg.end)/2,0,ST_W,seg.end-seg.start);fillPoly(g,p,seg.landing?'#f1eee5':'#ccc9bd')}
  fillPoly(g,stRect(TOWER_A,TOWER_B,SHAFT_WIDTH,SHAFT_DEPTH),'#475569');
  fillPoly(g,DECK_OUTLINE,'#8194a6');
@@ -34,7 +34,7 @@ function openMap(){
  const g=$('big').getContext('2d');g.drawImage(mapCv,0,0);
  g.font='700 20px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=5;g.strokeStyle='#fff';g.fillStyle='#263747';
  for(const b of DATA.buildings.filter(b=>b.name&&!['dormitory','apartments'].includes(b.kind)&&!/^\d+$/.test(b.name))){const[x,z]=avg(b.pts),n=b.name.replace('포항산업과학연구원 ','RIST ');g.strokeText(n,mx(x),mz(z)-18);g.fillText(n,mx(x),mz(z)-18)}
- for(const [n,p] of [['기숙사 지역',[DOORS.dorm[0],DOORS.dorm[2]-20]],['78계단',ST_BOTTOM],['폭풍의 언덕',STORM],['지곡연못',POND],['노벨동산',PARK]]){g.strokeText(n,mx(p[0]),mz(p[1])-20);g.fillText(n,mx(p[0]),mz(p[1])-20)}
+ for(const [n,p] of [['21동 RC',avg(B('d21').pts)],['78계단',ST_BOTTOM],['폭풍의 언덕',STORM],['지곡연못',POND],['노벨동산',PARK]]){g.strokeText(n,mx(p[0]),mz(p[1])-20);g.fillText(n,mx(p[0]),mz(p[1])-20)}
  STAMPS.forEach((s,i)=>drawMarker(g,...stampPoint(s),S_.got[s[0]],18,i+1));
  const [x,z]=currentPoint();g.fillStyle='#1d3448';g.beginPath();g.arc(mx(x),mz(z),13,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=4;g.stroke();
  g.fillStyle='#25374b';g.font='800 30px system-ui';g.fillText('▲ N',GW-64,42);

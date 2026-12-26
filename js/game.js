@@ -39,21 +39,17 @@ spot(PED.x,PED.y,PED.z,3.8,'좌대 살펴보기',()=>{
 
 /* ===== 6. 실내 ===== */
 const rooms={};
-function room(id,name,i,w,d,floorC,wallC){
-  const cx=1000+i*100,R={id,name,cx,cz:0,w,d};rooms[id]=R;
+function room(id,name,i,w,d,floorC,wallC,opts={}){
+  const cx=1000+i*100,H=opts.ceiling||3.8,R={id,name,cx,cz:0,w,d,ceiling:H,rc:!!opts.rc};rooms[id]=R;
   box(cx,-.25,0,w,.5,d,floorC);
-  for(const[x,z,ww,dd]of[[cx,-d/2-.2,w,.4],[cx,d/2+.2,w,.4],[cx-w/2-.2,0,.4,d],[cx+w/2+.2,0,.4,d]]){box(x,1.9,z,ww,3.8,dd,wallC);solid(x,z,ww,dd,-1,6)}
-  box(cx,1.3,d/2-.02,2.2,2.6,.1,0x5a3d2a);mesh(new T3.PlaneGeometry(1.6,.5),new T3.MeshBasicMaterial({map:canvasTex(256,80,g=>{g.fillStyle='#1f8a5b';g.fillRect(0,0,256,80);g.fillStyle='#fff';g.font='700 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('나가기',128,42)})}),cx,3,d/2-.1).rotation.y=Math.PI;
-  spot(cx,0,d/2-1.2,1.8,'밖으로 나가기',()=>leave());
+  for(const[x,z,ww,dd]of[[cx,-d/2-.2,w,.4],[cx,d/2+.2,w,.4],[cx-w/2-.2,0,.4,d],[cx+w/2+.2,0,.4,d]]){box(x,H/2,z,ww,H,dd,wallC);solid(x,z,ww,dd,-1,6)}
+  if(opts.rc){box(cx,H+.08,0,w+.15,.16,d+.15,0xe4e4df);for(const a of [-1,1]){box(cx+a*(w/2-.025),.065,0,.055,.13,d,0x696f70);box(cx,.065,a*(d/2-.025),w,.13,.055,0x696f70)}}
+  if(opts.exit!==false){box(cx,1.3,d/2-.02,2.2,2.6,.1,0x5a3d2a);mesh(new T3.PlaneGeometry(1.6,.5),new T3.MeshBasicMaterial({map:canvasTex(256,80,g=>{g.fillStyle='#1f8a5b';g.fillRect(0,0,256,80);g.fillStyle='#fff';g.font='700 46px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('나가기',128,42)})}),cx,3,d/2-.1).rotation.y=Math.PI;
+  spot(cx,0,d/2-1.2,1.8,'밖으로 나가기',()=>leave());}
   R.put=(x,y,z,ww,h,dd,c,hard=true)=>{box(cx+x,y+h/2,z,ww,h,dd,c);if(hard)solid(cx+x,z,ww,dd,y,y+h)};
   R.npc=(x,z,shirt,who,line,ry=0)=>{const o=person(shirt);o.position.set(cx+x,0,z);o.rotation.y=ry;npcs.push(o);spot(cx+x,0,z,2.4,who+'와 대화',()=>talk(who,line))};
   return R}
-{ const R=room('dorm','기숙사 방',0,8,7,0xb98d63,0xece4d4);
-  for(const x of[-2.9,2.9]){R.put(x,0,-1.8,1.8,.55,3,0x7a5a42);R.put(x,.55,-1.8,1.7,.18,2.9,x<0?0xc8102e:0x3b6ea5,false);R.put(x,.73,-3,1.2,.18,.6,0xffffff,false)}
-  R.put(0,0,-3,2.4,.8,.9,0xa67c52);R.put(0,.8,-3.1,.9,.6,.1,0x222a33,false);box(R.cx,2.4,-3.45,2.6,1.4,.1,0xa9d8f5);
-  spot(R.cx-2.4,0,-1,2,'침대에서 쉬기',()=>talk('침대','언제까지 잘까?',[['아침 9시',()=>sleep(9)],['저녁 6시',()=>sleep(18)],['밤 10시',()=>sleep(22)],['안 잘래']]));
-  spot(R.cx,0,-2,1.6,'책상 보기',()=>talk('책상 위 메모',`할 일: 캠퍼스 스탬프 ${STAMPS.length}개 모으기. 지도(M)를 열면 갔던 곳으로 바로 이동할 수 있다.`));
-}
+buildRCInteriors();
 { const R=room('jigok','지곡회관 식당',1,22,16,0xd9d2c5,0xf1e3cc);
   R.put(0,0,-7,12,1.1,1.2,0x8d8478);sign('학생식당',R.cx,3,-7.6,.5);
   for(const x of[-7,-2.5,2.5,7])for(const z of[-2.5,2]){R.put(x,.7,z,2.2,.12,1.3,0xb07a4f);R.put(x,0,z,.3,.7,.3,0x555555,false);for(const s of[-1,1])R.put(x,0,z+s*1.05,1.6,.45,.4,0x6b4a32,false)}
@@ -96,12 +92,12 @@ function hud(){$('count').textContent=`🏅 스탬프 ${Object.keys(S_.got).leng
 function sleep(t){fade(()=>{S_.T=t;toast(t<12?'좋은 아침!':t<20?'노을이 지고 있어요.':'밤이 됐어요. 창문마다 불이 켜졌네요.');save()})}
 function fade(fn){$('fade').classList.add('on');mode='warp';near=null;$('prompt').hidden=true;setTimeout(()=>{fn();$('fade').classList.remove('on');mode='play';stampCheck();findNear();},260)}
 let snapCam=true;
-function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;pitch=x>900?.45:.3;zoom=x>900?5.5:7;snapCam=true}
+function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;const rc=x>900&&Object.values(rooms).some(r=>r.rc&&Math.abs(x-r.cx)<r.w/2+1);pitch=rc?.13:x>900?.45:.3;zoom=rc?3.0:x>900?5.5:7;snapCam=true}
 function warp(x,y,z,a,after){fade(()=>{onBike=false;$('bikeBtn').classList.remove('on');place(x,y,z,a);after?.()})}
 function enter(id,out){const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
 const DORM_OUT=DOORS.dorm;
 function leave(){const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
-function home(){inRoom=rooms.dorm;backTo=DORM_OUT;place(rooms.dorm.cx,0,.5,Math.PI)}
+function home(){inRoom=rooms.dorm;backTo=DORM_OUT;const [x,z,a]=inRoom.spawn;place(inRoom.cx+x,0,z,a);pitch=.10;zoom=2.6}
 let statue=null;
 function finish(){S_.done=true;save();hud();statue??=person(0xc8102e);statue.position.set(PED.x,PED.y+1.6,PED.z);statue.visible=true;beep(523);beep(659,.15);beep(784,.3);beep(1046,.45);confettiT=6;
   talk('🎉 미래의 과학자','빈 좌대에 당신이 올라섰다. 스탬프 12개를 모두 모은 캠퍼스 탐험 완료!',[['계속 돌아다니기']])}
@@ -157,7 +153,7 @@ function move(dt){
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy[1],r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy[0];
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
-  let speed=(onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
+  let speed=(inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
   const moving=len>.08;
   if(moving){
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
@@ -168,7 +164,7 @@ function move(dt){
   if(windy){const gust=(1.2+Math.max(0,Math.sin(performance.now()/900))*2.2)*(onBike?1.5:1);push(-gust*dt,0);if(!windSaid){windSaid=true;toast('휘이이잉— 바람이 거세요!')}}else windSaid=false;
   const g=ground(P.x,P.z,P.y);
   if(jumpQ>0&&grounded&&!onBike){vy=7;beep(392)}jumpQ-=dt;
-  vy-=20*dt;P.y+=vy*dt;
+  vy-=20*dt;P.y+=vy*dt;if(inRoom?.rc&&P.y>inRoom.ceiling-2.04){P.y=inRoom.ceiling-2.04;vy=Math.min(vy,0)}
   if(P.y<=g||(grounded&&vy<=0&&P.y-g<.45)){P.y=g;vy=0;grounded=true}else grounded=false;
   me.position.copy(P);me.rotation.y=heading;
   const swing=onBike?Math.sin(walkT*.5)*.5*(moving?1:0):moving?Math.sin(walkT)*.75:0,u=me.userData;
@@ -178,20 +174,21 @@ function move(dt){
   return windy}
 const look=new T3.Vector3(),want=new T3.Vector3();
 function cam(dt){
-  look.set(P.x,P.y+1.7,P.z);let dist=zoom;
+  look.set(P.x,P.y+(inRoom?.rc?1.57:1.7),P.z);let dist=zoom;
   const dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch);
   if(!inRoom){for(let t=1;t<=zoom;t+=.4){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(y<height(x,z)+.3||solids.some(b=>b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3])){dist=Math.max(1.2,t-.6);break}}}
+  if(inRoom?.rc){dist=Math.min(dist,4.5);for(let t=.22;t<=dist;t+=.18){const x=look.x+dx*t,y=look.y+dy*t,z=look.z+dz*t;if(Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1)){dist=Math.max(.12,t-.26);break}}}
   want.set(look.x+dx*dist,look.y+dy*dist,look.z+dz*dist);
-  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,6)}
+  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc?inRoom.ceiling-.15:6)}
   else want.y=Math.max(want.y,height(want.x,want.z)+.4);
   if(snapCam){camera.position.copy(want);snapCam=false}else camera.position.lerp(want,1-Math.exp(-dt*14));
-  camera.lookAt(look)}
+  camera.lookAt(look);me.visible=!(inRoom?.rc&&camera.position.distanceTo(look)<1.0)}
 const day=new T3.Color(0x9fc7ea),dusk=new T3.Color(0xf0a37a),night=new T3.Color(0x0d1530),sky=new T3.Color();
 function world(dt,t){
   for(const [s,w,h] of worldSigns){const d=camera.position.distanceTo(s.position);const k=Math.min(1,d/45);s.scale.set(w*k,h*k,1);s.visible=d<210;}
   const h=S_.T,nightK=h<5||h>=20?1:h<7?(7-h)/2:h>18?(h-18)/2:0,duskK=Math.max(0,1-Math.abs(h-18.3)/1.8,1-Math.abs(h-6)/1.3);
   sky.copy(day).lerp(night,nightK).lerp(dusk,duskK*.75);scene.background.copy(sky);scene.fog.color.copy(sky);
-  const indoor=!!inRoom;hemi.intensity=indoor?2.2:lerp(2,.55,nightK);sun.intensity=indoor?.8:lerp(1.9,.15,nightK);
+  const indoor=!!inRoom;hemi.groundColor.set(indoor?0xc6c6c5:0x6b7a55);hemi.intensity=indoor?2.2:lerp(2,.55,nightK);sun.intensity=indoor?.8:lerp(1.9,.15,nightK);
   stars.visible=nightK>.5&&!indoor;stars.position.copy(camera.position);bulb.color.set(nightK>.4||duskK>.6?0xfff0b0:0x999999);for(const m of lit)m.emissiveIntensity=nightK*.55;
   for(const d of drops){const u=d.userData,p=(u.p+t*.6)%1,r=p*4.2;d.position.set(FOUNTAIN[0]+Math.cos(u.a)*r,u.y+3.3+p*3-p*p*5.4,FOUNTAIN[1]+Math.sin(u.a)*r)}
   confettiT-=dt;for(const c of confetti){const u=c.userData;if(confettiT<=0){c.position.y=-99;continue}const p=(u.p+t*.35)%1;c.position.set(PED.x+u.dx,PED.y+9-p*9,PED.z+u.dz);c.rotation.set(t*3+u.dx,t*2,u.dz)}
@@ -200,7 +197,7 @@ function findNear(){near=null;let best=1e9;for(const s of spots){const d=Math.hy
   const b=$('prompt');b.hidden=!near||mode!=='play';if(near){const t=matchMedia('(pointer:coarse)').matches?near.label:'E · '+near.label;if(b.textContent!==t)b.textContent=t}}
 function stampCheck(){if(inRoom)return;for(const[id,n,x,z,r,msg,y]of STAMPS){if(typeof x!=='number'||S_.got[id])continue;
   if(id==='tower'){if(Math.abs(P.y-TOWER_Y)<1.2&&Math.hypot(P.x-TOWER_DECK[0],P.z-TOWER_DECK[1])<r)collect(id)}else if(Math.hypot(P.x-x,P.z-z)<r&&Math.abs(P.y-height(x,z))<3)collect(id)}}
-const AREAS=[['78계단',p=>inStair(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
+const AREAS=[['RC · 11층 테라스',p=>RC_TERRACE&&Math.abs(p.y-RC_TERRACE.y)<1.7&&pointIn(p.x,p.z,RC_TERRACE.pts)],['78계단',p=>inStair(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
 let slowT=0,last=performance.now();
 function step(dt,t){
   if(mode==='play'){S_.T=(S_.T+dt/40)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
@@ -217,7 +214,7 @@ function begin(resume){
   if(resume){const[x,y,z]=resume.p;place(x,y,z,resume.heading||0);inRoom=rooms[resume.room]||null;backTo=resume.backTo||DORM_OUT}else home();
   if(S_.done){statue??=person(0xc8102e);statue.position.set(PED.x,PED.y+1.6,PED.z)}
   mode='play';$('title').hidden=true;$('hud').hidden=false;hud();cv.focus({preventScroll:true});
-  if(!resume)toast(matchMedia('(pointer:coarse)').matches?'좋은 아침! 뒤쪽 문 앞에서 나가기 버튼을 눌러 보세요.':'좋은 아침! S로 뒤쪽 문까지 가서 E를 눌러 보세요.',4500)}
+  if(!resume)toast(matchMedia('(pointer:coarse)').matches?'좋은 아침! RC 2인실입니다. 현관문에서 복도로 나가 보세요.':'좋은 아침! RC 2인실입니다. S로 현관문 앞까지 가서 E로 복도에 나가세요.',4500)}
 $('start').onclick=()=>begin();
 function boot(hot){
   try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}

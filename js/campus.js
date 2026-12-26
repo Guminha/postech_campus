@@ -38,7 +38,7 @@ const LIFT_EXIT=stPoint(TOWER_A,LIFT_EXIT_B),LIFT_HEADING=Math.atan2(V[0],V[1]);
 const FOUNTAIN=DATA.fountain,LIB=center('136182168'),PARK=DATA.park,POND=DATA.pond;
 const pointIn=(x,z,p)=>{let yes=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])yes=!yes}return yes};
 function edgeDist(x,z,p){let d=Infinity;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));d=Math.min(d,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz))}return d}
-const DOORDEF={dorm:'136187757',jigok:'136173360',library:'136182168',tongjip:'136242272',union:'union'};
+const DOORDEF={dorm:'d21',jigok:'136173360',library:'136182168',tongjip:'136242272',union:'union'};
 function safeEdge(b,preferred=[0,1]){
  let best=null,score=Infinity;
  for(let i=0;i<b.pts.length;i++){const a=b.pts[i],c=b.pts[(i+1)%b.pts.length],mx=(a[0]+c[0])/2,mz=(a[1]+c[1])/2,l=Math.hypot(c[0]-a[0],c[1]-a[1]);if(l<2)continue;
@@ -49,7 +49,7 @@ function safeEdge(b,preferred=[0,1]){
   }
  } return best||{x:avg(b.pts)[0],z:Math.max(...b.pts.map(p=>p[1]))+4,mx:avg(b.pts)[0],mz:Math.max(...b.pts.map(p=>p[1])),dx:0,dz:1}
 }
-const doorGeom=Object.fromEntries(Object.entries(DOORDEF).map(([id,b])=>[id,safeEdge(B(b),id==='library'?[-1,0]:[0,1])]));
+const doorGeom=Object.fromEntries(Object.entries(DOORDEF).map(([id,b])=>[id,safeEdge(B(b),id==='library'||id==='dorm'?[-1,0]:[0,1])]));
 const C5_OUT=safeEdge(B('397201294'),[-1,0]);
 const POND_GOAL=(()=>{const p=DATA.areas.find(a=>a.id==='136186983').pts;const v=p.reduce((a,b)=>b[1]>a[1]?b:a);return [v[0],v[1]+4]})();
 const CLOCK=[doorGeom.union.x,doorGeom.union.z],PED_POS=[PARK[0],PARK[1]],STATUE_POS=[PARK[0]+8,PARK[1]+4];

@@ -61,6 +61,7 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
  strokePath(g,[LIFT_EXIT,stPoint(TOWER_A,-3),stPoint(-1,0)],3.4,'#d9d7ce');
  strokePath(g,[stPoint(ST_LEN+4,0),stPoint(ST_LEN+8,-10),STORM],3.5,'#d4cbb7');
  for(const b of DATA.buildings)fillPoly(g,b.pts,'#b8b5ad');
+ {const d=doorGeom.dorm;strokePath(g,[[d.mx,d.mz],[d.x,d.z],[d.x+d.dx*5,d.z+d.dz*5]],3.0,'#d8d4c9');}
  // central plaza and the square below the new stairs
  for(const [c,r] of [[FOUNTAIN,12],[PARK,4]]){g.fillStyle='#d1c9b6';g.beginPath();g.arc((c[0]-X0)*S,(c[1]-Z0)*S,r*S,0,Math.PI*2);g.fill()}
 })();
@@ -244,6 +245,8 @@ function flatPoly(pts,y,c){
 }
 for(const b of DATA.buildings){
  const pts=b.pts,[x,z]=avg(pts),base=Math.min(...pts.map(([x,z])=>land(x,z)))-.15,top=Math.max(...pts.map(([x,z])=>land(x,z)))+b.h;
+ if(b.id==='d21'){createRCExterior(b,base);continue}
+ if(b.kind==='dormitory'||b.name.startsWith('대학원생 아파트')){decorateOtherDorm(b,base,top);continue}
  const glass=['library','glass'].includes(b.kind),c=glass?0x72aeb8:b.kind==='dormitory'?0xad7659:b.kind==='pub'?0x845d3d:b.kind==='apartments'?0xd2c1ad:b.kind==='gymnasium'?0xb2bdc3:0xb87962;
  facadeMesh(pts,base,top-base,c,glass);flatPoly(pts,top+.04,glass?0x555e62:0x9a9890);polySolid(pts,base-3,top);
  if(b.name&&!/^\d+$/.test(b.name)&&!/^posville/.test(b.name))sign(b.name.replace('포항산업과학연구원 ','RIST '),x,top+2.8,z,b.kind==='dormitory'?.64:.8);
@@ -282,6 +285,8 @@ sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
  function grass(x,z){const ix=(x-X0)*S|0,iz=(z-Z0)*S|0,i=(iz*GW+ix)*4;return pixels[i+1]>pixels[i]+18&&pixels[i+1]>pixels[i+2]+28}
  // Dense planting on the hillside visible in the construction rendering.
  for(let i=0;i<16;i++){const a=-5+i*2.6,b=-10-(i%3)*3.7,[x,z]=stPoint(a,b);if(!solids.some(o=>insideSolid(o,x,z,2))&&grass(x,z))pos.push([x,z,1.1+rnd()*.45])}
+ // 생활관 사이 숲 (참고 항공사진). 건물 및 실제 보행로와 겹치지 않는 곳에 한정.
+ for(let i=0;i<700&&pos.length<130;i++){const x=-173+rnd()*365,z=-388+rnd()*331;if(!grass(x,z)||!grass(x+1.4,z)||!grass(x-1.4,z)||!grass(x,z+1.4)||!grass(x,z-1.4))continue;if(solids.some(o=>insideSolid(o,x,z,2.7))||pos.some(p=>Math.hypot(p[0]-x,p[1]-z)<5.6)||Math.hypot(x-DOORS.dorm[0],z-DOORS.dorm[2])<8)continue;pos.push([x,z,.9+rnd()*.8])}
  for(let i=0;i<12000&&pos.length<1000;i++){
  const x=X0+6+rnd()*(X1-X0-12),z=Z0+6+rnd()*(Z1-Z0-12);
  if(!grass(x,z)||!grass(x+2,z)||!grass(x-2,z)||!grass(x,z+2)||!grass(x,z-2))continue;
