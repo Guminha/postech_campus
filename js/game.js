@@ -59,6 +59,7 @@ buildRCInteriors();
 }
 let quizI=0,score=0;
 buildLibraryInterior();
+buildChangeUpInterior();
 { const R=room('tongjip','통집',3,12,10,0x6e4a2c,0x8a5a32);
   for(const x of[-3,3])for(const z of[-2,1.5]){R.put(x,.7,z,1.8,.12,1.8,0xc99a63);R.put(x,0,z,.4,.7,.4,0x4a2f1c)}
   R.put(0,0,-4.4,6,1.1,.9,0x4a2f1c);
@@ -88,9 +89,9 @@ function fade(fn){$('fade').classList.add('on');mode='warp';near=null;$('prompt'
 let snapCam=true;
 function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;const rc=x>900&&Object.values(rooms).some(r=>r.rc&&Math.abs(x-r.cx)<r.w/2+1);pitch=rc?.13:x>900?.45:.3;zoom=rc?3.0:x>900?5.5:7;snapCam=true}
 function warp(x,y,z,a,after){fade(()=>{onBike=false;$('bikeBtn').classList.remove('on');place(x,y,z,a);after?.()})}
-function enter(id,out){if(id==="library")return libraryEnter(1);const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
+function enter(id,out){if(id==="changeup")return cgiEnter(2);if(id==="library")return libraryEnter(1);const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
 const DORM_OUT=DOORS.dorm;
-function leave(){if(inRoom?.library)return libraryExit(libWhichFloor(P.y)>=5?5:1);const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
+function leave(){if(inRoom?.changeup)return cgiExit(cgiFloor(P.y)===0?0:2);if(inRoom?.library)return libraryExit(libWhichFloor(P.y)>=5?5:1);const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
 function home(){inRoom=rooms.dorm;backTo=DORM_OUT;const [x,z,a]=inRoom.spawn;place(inRoom.cx+x,0,z,a);pitch=.10;zoom=2.6}
 let statue=null;
 function finish(){S_.done=true;save();hud();statue??=person(0xc8102e);statue.position.set(PED.x,PED.y+1.6,PED.z);statue.visible=true;beep(523);beep(659,.15);beep(784,.3);beep(1046,.45);confettiT=6;
@@ -133,8 +134,8 @@ function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에�
 function interact(){if(mode==='play')near?.fn()}
 
 /* ===== 9. 이동 ===== */
-const activeSolids=()=>inRoom?.library?LIB_SOLIDS:solids;
-function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of activeSolids())if(!b.step&&b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;
+const activeSolids=()=>inRoom?.changeup?CGI_SOLIDS:inRoom?.library?LIB_SOLIDS:solids;
+function ground(x,z,y){if(inRoom?.changeup)return cgiGround(x,z,y);let g=inRoom?0:height(x,z);for(const b of activeSolids())if(!b.step&&b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;
  if(inRoom?.library){const h=libStairHeight(x,z);if(h!==null&&h<=y+.55&&h>g)g=h}return g}
 const hit=(b,x,z,y)=>insideSolid(b,x,z,.33)&&b.y1>y+.55&&b.y0<y+1.7;
 // 계단 난간에 비스듬히 닿으면 덜덜거리지 않고 스쳐 지나가게 한 위치를 돌려준다. 계단 밖이면 null.
@@ -163,8 +164,8 @@ function push(dx,dz){
     const x=P.x+ax,z=P.z+az;
     if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
     if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
-    if(inRoom?.library&&grounded&&P.y-ground(x,z,P.y)>1.0)continue;
-    if((!inRoom||inRoom?.library)&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
+    if((inRoom?.library||inRoom?.changeup)&&grounded&&P.y-ground(x,z,P.y)>1.0)continue;
+    if((!inRoom||inRoom?.library||inRoom?.changeup)&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
     P.x=x;P.z=z}
   if(!inRoom){P.x=clamp(P.x,X0+2,X1-2);P.z=clamp(P.z,Z0+2,Z1-2)}}
 let walkT=0,windSaid=false;
@@ -172,8 +173,9 @@ function move(dt){
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy[1],r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy[0];
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
-  let speed=(inRoom?.library?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
-  if(!inRoom&&inStair(P.x,P.z))speed*=.72; // 계단에서는 조금 천천히
+  let speed=((inRoom?.library||inRoom?.changeup)?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
+  if(!inRoom&&inStair(P.x,P.z))speed*=.72;
+  if(inRoom?.changeup&&cgiStairHeight(P.x,P.z,P.y)!==null)speed=Math.min(speed,run?4.6:3.5); // 계단에서는 조금 천천히
   const moving=len>.08;
   if(moving){
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
@@ -195,6 +197,7 @@ function move(dt){
 const look=new T3.Vector3(),want=new T3.Vector3();
 let camY=0,camDist=0;
 function camBlocked(x,y,z){
+  if(inRoom?.changeup)return CGI_SOLIDS.some(b=>!b.see&&insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1);
   if(inRoom?.library)return LIB_SOLIDS.some(b=>!b.see&&insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1);
   if(inRoom?.rc)return Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1);
   if(inRoom)return false;
@@ -206,8 +209,8 @@ function cam(dt){
   if(snapCam||Math.abs(eye-camY)>2.5)camY=eye;else camY+=(eye-camY)*(1-Math.exp(-dt*12));
   look.set(P.x,camY,P.z);
   const dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch);
-  const max=inRoom?.rc?Math.min(zoom,4.5):inRoom?.library?Math.min(zoom,4.8):zoom;
-  const indoor=inRoom?.rc||inRoom?.library,step=indoor?.2:.4,blocked=t=>camBlocked(look.x+dx*t,look.y+dy*t,look.z+dz*t);
+  const max=inRoom?.rc?Math.min(zoom,4.5):(inRoom?.library||inRoom?.changeup)?Math.min(zoom,4.8):zoom;
+  const indoor=inRoom?.rc||inRoom?.library||inRoom?.changeup,step=indoor?.2:.4,blocked=t=>camBlocked(look.x+dx*t,look.y+dy*t,look.z+dz*t);
   let dist=max;
   for(let t=indoor?.22:1,clear=0;;t+=step){
     const u=Math.min(t,max);
@@ -216,13 +219,14 @@ function cam(dt){
   // 장애물 앞에서는 빠르게 당기고, 풀릴 때는 천천히 물러난다.
   if(snapCam)camDist=dist;else camDist+=(dist-camDist)*(1-Math.exp(-dt*(dist<camDist?22:4)));
   want.set(look.x+dx*camDist,look.y+dy*camDist,look.z+dz*camDist);
-  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc||inRoom.library?inRoom.ceiling-.15:6)}
+  if(inRoom){want.x=clamp(want.x,inRoom.cx-inRoom.w/2+.3,inRoom.cx+inRoom.w/2-.3);want.z=clamp(want.z,-inRoom.d/2+.3,inRoom.d/2-.3);want.y=clamp(want.y,.6,inRoom.rc||inRoom.library||inRoom.changeup?inRoom.ceiling-.15:6)}
   else want.y=Math.max(want.y,height(want.x,want.z)+.4);
   camera.position.copy(want);snapCam=false;
-  camera.lookAt(look);me.visible=!((inRoom?.rc||inRoom?.library)&&camera.position.distanceTo(look)<1.0)}
+  camera.lookAt(look);me.visible=!((inRoom?.rc||inRoom?.library||inRoom?.changeup)&&camera.position.distanceTo(look)<1.0)}
 const day=new T3.Color(0x9fc7ea),dusk=new T3.Color(0xf0a37a),night=new T3.Color(0x0d1530),sky=new T3.Color();
 function world(dt,t){
   LIB_INTERIOR.visible=!!inRoom?.library;
+  CGI_GROUP.visible=!!inRoom?.changeup;
   for(const [s,w,h] of worldSigns){const d=camera.position.distanceTo(s.position);const k=Math.min(1,d/45);s.scale.set(w*k,h*k,1);s.visible=d<210;}
   const h=S_.T,nightK=h<5||h>=20?1:h<7?(7-h)/2:h>18?(h-18)/2:0,duskK=Math.max(0,1-Math.abs(h-18.3)/1.8,1-Math.abs(h-6)/1.3);
   sky.copy(day).lerp(night,nightK).lerp(dusk,duskK*.75);scene.background.copy(sky);scene.fog.color.copy(sky);
@@ -241,7 +245,7 @@ function step(dt,t){
   if(mode==='play'){S_.T=(S_.T+dt/40)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
   if(mode==='title'){const a=t*.045;camera.position.set(Math.sin(a)*65,48,Math.cos(a)*65);camera.lookAt(0,7,0)}else cam(dt);
   world(dt,t);if(mode!=='title'){findNear();slowT-=dt;if(slowT<=0){slowT=.1;drawMini();updateGuide();
-    $('place').textContent=inRoom?.library?inRoom.name+' · '+libWhichFloor(P.y)+'층':inRoom?inRoom.name:inStair(P.x,P.z)?`78계단  ${stepNumber(P.x,P.z)} / 78`:AREAS.find(a=>a[1](P))[0];
+    $('place').textContent=inRoom?.changeup?inRoom.name+' · '+CGI_NAMES[cgiFloor(P.y)]:inRoom?.library?inRoom.name+' · '+libWhichFloor(P.y)+'층':inRoom?inRoom.name:inStair(P.x,P.z)?`78계단  ${stepNumber(P.x,P.z)} / 78`:AREAS.find(a=>a[1](P))[0];
     const hh=S_.T|0,mm=(S_.T%1*60)|0;$('clock').textContent=`${String(hh).padStart(2,'0')}:${String(mm-mm%10).padStart(2,'0')}`}}
   renderer.render(scene,camera)}
 function tick(ms){const dt=Math.min(.05,(ms-last)/1000);last=ms;step(dt,ms/1000);requestAnimationFrame(tick)}
