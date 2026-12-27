@@ -362,7 +362,7 @@ function buildChangeUpInterior(){
  spot(CGI_BRIDGE_OUT[0],CGI_BRIDGE_OUT[1],CGI_BRIDGE_OUT[2],3.0,'체인지업 그라운드 B1 연결 통로',()=>cgiEnter(0,true));
  // A wall behind the far passage end and boundary collisions keep player inside.
  CGI_ROOM={id:'changeup',changeup:true,name:'체인지업 그라운드',cx:CGI_X+26,cz:0,w:116,d:84,ceiling:roof+.25};
- rooms.changeup=CGI_ROOM;
+ registerRoom(CGI_ROOM);
  for(const [m,arr] of batches){const inst=new T3.InstancedMesh(boxGeo,m,arr.length);arr.forEach((a,i)=>inst.setMatrixAt(i,a));inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();G.add(inst)}
 }
 function changeupMini(g){
