@@ -20,8 +20,8 @@ function engProfile(a){if(a<0)return ENG_LEVELS[0][1];for(let i=1;i<ENG_LEVELS.l
 function engZone(x,z){const[a,b]=engCoord(x,z);return a>-12&&a<249&&Math.abs(b-engMid(a))<engWidth(a)+12}
 function engWalk(x,z){const[a,b]=engCoord(x,z);return a>=.5&&a<=237&&Math.abs(b-engMid(a))<=engWidth(a)}
 function engFlight(x,z){const[a,b]=engCoord(x,z);return Math.abs(b-engMid(a))<engWidth(a)&&ENG_FLIGHTS.some(f=>a>=f.s&&a<=f.e)}
-function engLand(x,z){
- const base=terrainElevation(x,z),[a,b]=engCoord(x,z),dist=Math.abs(b-engMid(a)),w=engWidth(a);
+function engLand(x,z,base=terrainElevation(x,z)){
+ const [a,b]=engCoord(x,z),dist=Math.abs(b-engMid(a)),w=engWidth(a);
  // Raise the student-union approach and shape the court to the six-step-flight profile.
  // Fixed local elevations are approximate; blend into the survey terrain at the boundary.
  if(a<-25||a>246||dist>w+60)return base;
@@ -33,7 +33,7 @@ function engLand(x,z){
  if(!engWalk(x,z)){for(const f of ENG_FRONTS){const t=(x-f.x)*f.tx+(z-f.z)*f.tz,n=(x-f.x)*f.dx+(z-f.z)*f.dz;if(n<-.1||n>14||Math.abs(t)>10)continue;const w=Math.max(0,Math.min(1,(10-Math.abs(t))/3,(14-n)/5));y+=(engProfile(engCoord(f.x,f.z)[0])-y)*w*w*(3-2*w)}}
  return y;
 }
-function engMeshLand(x,z){const[a,b]=engCoord(x,z),w=engWidth(a),d=Math.abs(b-engMid(a));let y=engLand(x,z);
+function engMeshLand(x,z,base=terrainElevation(x,z)){const[a,b]=engCoord(x,z),w=engWidth(a),d=Math.abs(b-engMid(a));let y=engLand(x,z,base);
  // The visual granite tread mesh covers the cut. Allow a margin for the 2.5 m terrain grid.
  if(a>=-2&&a<=239&&d<w+3){const t=Math.max(0,Math.min(1,(w+3-d)/3));y-=1.05*t}
  return y;
@@ -186,7 +186,7 @@ function createEngineeringBuilding(b){
  }
  const c=avg(b.pts);sign(b.name,c[0],y+top+2.4,c[1],.72);
  engApproach(f,y,isUnion?6.5:isMem?6.1:4.0);
- engRemember(start);
+ rememberStatic(start);
  return true;
 }
 function engPaving(a0,a1,lo0,hi0,lo1,hi1,y){
@@ -322,7 +322,7 @@ function engGarden(){
 }
 function createEngineeringCourt(){const start=scene.children.length;engCourt();for(let r=0;r<ENG_ROWS.length;r++){
  const ids=['union',...ENG_ROWS[r]];for(let i=1;i<ids.length;i++)engBridge(ids[i-1],ids[i],r===0?-1:1)
- }engGarden();engRemember(start);engBatch()}
+ }engGarden();rememberStatic(start);flushStatic()}
 // The granite riser needs to be visible from either side of a descending stair.
 const ENG_SIDE_MATS=new Map();
 function engSideMaterial(c){if(!ENG_SIDE_MATS.has(c))ENG_SIDE_MATS.set(c,new T3.MeshLambertMaterial({color:c,side:T3.DoubleSide}));return ENG_SIDE_MATS.get(c)}
@@ -350,25 +350,27 @@ function engApproach(f,y,half){
   quad(top(p),top(q),top(r),top(s),engSideMaterial(0xc5c0b8));
  }
 }
-const ENG_STATIC=[];
-function engRemember(start){for(let i=start;i<scene.children.length;i++){const o=scene.children[i];if(o.isMesh&&!Array.isArray(o.material)&&!o.material.transparent)ENG_STATIC.push(o)}}
-// Merge architectural props by material, preserving all collision polygons and reducing
-// thousands of individual draw calls on the existing WebGL campus.
-function engBatch(){
- const groups=new Map();
- for(const o of ENG_STATIC){if(!o.parent)continue;o.updateMatrixWorld(true);const g=o.geometry;if(!g.attributes.position||!g.attributes.normal)continue;
-  const key=o.material.uuid+':'+!!g.attributes.uv;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o)}
- const v=new T3.Vector3(),n=new T3.Vector3(),normal=new T3.Matrix3();
- for(const list of groups.values()){
-  if(list.length<3)continue;const first=list[0],hasUV=!!first.geometry.attributes.uv;
-  let vn=0,inr=0;for(const o of list){vn+=o.geometry.attributes.position.count;inr+=o.geometry.index?.count??o.geometry.attributes.position.count}
-  const positions=new Float32Array(vn*3),normals=new Float32Array(vn*3),uvs=hasUV?new Float32Array(vn*2):null,indices=new Uint32Array(inr);
-  let offset=0,io=0;
-  for(const o of list){const g=o.geometry,p=g.attributes.position,nn=g.attributes.normal,uv=g.attributes.uv;normal.getNormalMatrix(o.matrixWorld);
-   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);n.fromBufferAttribute(nn,i).applyMatrix3(normal).normalize();v.toArray(positions,(offset+i)*3);n.toArray(normals,(offset+i)*3);if(uv){uvs[(offset+i)*2]=uv.getX(i);uvs[(offset+i)*2+1]=uv.getY(i)}}
-   if(g.index){for(let i=0;i<g.index.count;i++)indices[io++]=offset+g.index.getX(i)}else for(let i=0;i<p.count;i++)indices[io++]=offset+i;
-   offset+=p.count;o.removeFromParent();
-  }
-  const g=new T3.BufferGeometry();g.setAttribute('position',new T3.BufferAttribute(positions,3));g.setAttribute('normal',new T3.BufferAttribute(normals,3));if(uvs)g.setAttribute('uv',new T3.BufferAttribute(uvs,2));g.setIndex(new T3.BufferAttribute(indices,1));g.computeBoundingSphere();mesh(g,first.material,0,0,0);
- }
+
+function paintEngineeringMap(g){
+ // The stair promenade and the Mueunjae round court use the same world coordinates as the walkable model.
+ const points=[];for(let a=.5;a<=237;a+=1.5)points.push(engPoint(a,engMid(a)-engWidth(a)));
+ for(let a=237;a>=.5;a-=1.5)points.push(engPoint(a,engMid(a)+engWidth(a)));
+ fillPoly(g,points,'#e8dfd1');
+ for(const f of ENG_FLIGHTS)for(let j=0;j<f.n;j++){const a=f.s+(f.e-f.s)*j/f.n;strokePath(g,[engPoint(a,engMid(a)-engWidth(a)),engPoint(a,engMid(a)+engWidth(a))],.13,'#a8a49d')}
+ {const [x,z]=engPoint(...ENG_PLAZA);g.fillStyle='#e6d5b9';g.beginPath();g.arc(mx(x),mz(z),16.1*S,0,Math.PI*2);g.fill();g.strokeStyle='#a7a6a0';g.lineWidth=1.5*S;g.beginPath();g.arc(mx(x),mz(z),13*S,0,Math.PI*2);g.stroke();g.fillStyle='#575d51';g.beginPath();g.arc(mx(x),mz(z),2*S,0,Math.PI*2);g.fill()}
 }
+function buildUnionInterior(){
+{ const R=room('union','학생회관 매점',4,16,12,0xcfc9bd,0xf3efe6);
+  for(const x of[-4,0,4]){R.put(x,0,-1.5,1,1.6,4,0x9aa4ab);for(let j=0;j<5;j++)R.put(x,1.6,-3+j*.75,.6,.35,.5,[0xf28c28,0x3b6ea5,0x2e7d5b,0xc8102e,0xf0d24a][j],false)}
+  R.put(5,0,3,3,1.1,1,0x8d8478);
+  R.npc(5,1.8,0x2e7d5b,'매점 직원','야식 사러 왔어요? 삼각김밥은 인기라 금방 빠져요.',0);
+}
+
+}
+CampusZones.register('engineering',{
+ order:20, interiorOrder:50, terrain:(x,z,y,visual)=>visual?engMeshLand(x,z,y):engLand(x,z,y),
+ exterior:createEngineeringBuilding, afterBuildings:createEngineeringCourt,
+ excludeTrees:engZone, staircase:engFlight, slowWalk:engFlight,
+ movementAxes:(x,z)=>engZone(x,z)?[ENG_U,ENG_V]:null,
+ mapBeforeBuildings:paintEngineeringMap, mapLabels:()=>[['중앙광장',engPoint(...ENG_PLAZA)]], interior:buildUnionInterior
+});

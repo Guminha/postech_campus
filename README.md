@@ -1,12 +1,7 @@
-[README.md](https://github.com/user-attachments/files/36862062/README.md)
 # POSTECH Open World
 
 포스텍 캠퍼스를 탐험하며 12개의 명소 스탬프를 모으는 비공식 3D 팬 게임입니다.  
 OpenStreetMap 지도 데이터와 참고 사진을 기반으로 한 저폴리곤 모델이며, 실측하지 않은 지형과 건물은 추정하여 표현했습니다.
-
-## AI 활용
-
-본 프로젝트는 Claude(Anthropic)와 ChatGPT(OpenAI)를 활용하여 개발되었습니다. AI는 코드 작성, 3D 모델링 구현, 오류 수정 및 코드 구조 개선 과정에 활용되었습니다.
 
 ## 실행하기
 
@@ -28,28 +23,51 @@ OpenStreetMap 지도 데이터와 참고 사진을 기반으로 한 저폴리곤
 
 터치 화면에서는 조이스틱과 화면 버튼을 사용할 수 있습니다.
 
-## 프로젝트 구조
+## 협업용 구조
 
-```text
-postech-campus-project/
-├── index.html              # 게임 화면과 UI 요소
-├── css/
-│   └── style.css           # UI 스타일과 반응형 레이아웃
-├── data/
-│   └── campus-data.js      # 건물·도로·연못 등 지도 좌표
+```
+postech_campus/
+├── index.html                # UI 및 스크립트 로드 순서 (통합 담당)
+├── css/style.css             # UI 담당
+├── data/                     # 좌표·지형 원본 (통합 담당)
 ├── js/
-│   ├── campus.js           # 좌표 계산, 명소, 스탬프, NPC 대화, 퀴즈
-│   ├── scene.js            # 3D 지형·건물·계단·타워 모델
-│   ├── map.js              # 전체 지도·미니맵·길 안내
-│   └── game.js             # 이동, 실내, 게임 진행, 저장 등
-├── vendor/
-│   ├── three.min.js        # Three.js 라이브러리 (r159)
-│   └── LICENSE.txt         # Three.js MIT 라이선스
-├── .gitignore
-└── .nojekyll
+│   ├── core/                 # 엔진·충돌·이동·지도·게임 상태
+│   └── zones/
+│       ├── stairs/           # 78계단·해동타워
+│       ├── engineering/      # 공학관·학생회관·무은재기념관·중앙광장·본관
+│       ├── residence/        # 기숙사·RC
+│       ├── library/          # 학술정보관
+│       ├── changeup/         # 체인지업그라운드
+│       ├── jigok/            # 지곡회관·지곡연못
+│       └── tongjip/          # 통집
+├── vendor/                   # Three.js r159 및 라이선스
+├── scripts/check.mjs         # 경로·구문·전역 이름 검사
+├── tests/smoke.cjs           # 브라우저 회귀 테스트
+├── docs/                     # 제작 및 협업 규격
+├── .github/                  # PR 양식·이슈 양식·자동 검사
+└── AGENTS.md                 # 팀원·AI 작업 규칙
 ```
 
-스크립트는 HTML에 선언된 순서대로 실행되는 일반 JavaScript 파일입니다. 파일을 옮기거나 추가할 때 경로와 로드 순서를 유지하세요. 지도 데이터도 일반 JS 객체로 포함해 로컬 파일로 바로 실행할 수 있습니다.
+협업 시작 전 [GitHub 작업 가이드](docs/COLLABORATION.md)와
+[건물 제작 규격](docs/ZONE_API.md)을 먼저 읽으세요. 건물 담당자는 원칙적으로 자신의
+`js/zones/<구역>/` 폴더만 수정합니다.
+
+기존 브라우저 호환성을 위해 일반 JavaScript 스크립트 방식을 유지했습니다.
+각 구역의 `index.js`는 공통 `CampusZones` 등록 API를 호출합니다.
+파일 이름·로드 순서를 바꿀 때는 통합 담당자의 검토가 필요합니다.
+
+### 테스트
+
+```bash
+node scripts/check.mjs
+# 선택: 실제 브라우저 자동 테스트 (Node.js 필요)
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+node tests/smoke.cjs
+```
+
+게임 실행 자체에는 Node.js나 npm 패키지가 필요하지 않습니다.
+GitHub Actions는 main에 대한 PR 및 main 변경 시 자동 검사를 실행합니다.
 
 ## GitHub Pages 배포
 
@@ -61,7 +79,6 @@ postech-campus-project/
 ## 데이터 및 라이선스
 
 - 지도: © [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright), ODbL 1.0. `data/campus-data.js`의 `source: "osm"` 건물, 도로 등의 추출 지리정보는 해당 라이선스를 따릅니다. `source: "reference"` 건물은 제공된 지도에서 근사한 별도 윤곽선입니다.
-- 지형 데이터: [국토지리정보원 국토정보플랫폼](https://map.ngii.go.kr/)에서 제공하는 2025년 수치지도(1:5,000)의 등고선 및 표고점 데이터를 활용하였습니다. 이를 기반으로 캠퍼스의 3D 지형을 구현하였으며, 일부 지형은 게임 플레이에 적합하도록 보정하였습니다.
 - 엔진: [Three.js r159](https://github.com/mrdoob/three.js/tree/r159), MIT License. 라이선스 전문은 `vendor/LICENSE.txt`에 있습니다.
 - 이 게임은 POSTECH의 공식 웹사이트나 공식 캠퍼스 안내 서비스가 아닙니다.
 - 별도의 게임 코드 배포 라이선스는 소유자가 결정할 사항으로, 임의로 부여하지 않았습니다.
