@@ -20,19 +20,6 @@ function libStairHeight(wx,z){
  if(s<-1.5||s>S.end||r<S.ri||r>(libSpiralLanding(s)?S.edge:S.ro))return null;
  return libSpiralY(s);
 }
-// 원형계단 위에서 입력 방향을 곡선 방향으로 맞춰 준다.
-function libSpiralGuide(p,dx,dz){
- const x=p.x-LIB_IN_X,z=p.z,r=Math.hypot(x,z),s=libSpiralS(x,z),S=LIB_SPIRAL,top=s>3*S.flight+2*S.landing-2;
- if(s<-1||s>S.end||r<S.ri||r>(top?16.6:S.ro)||Math.abs(p.y-libSpiralY(s))>.6)return null;
- const l=Math.hypot(dx,dz)||1,a=Math.atan2(z,x),tx=-Math.sin(a),tz=Math.cos(a),ox=Math.cos(a),oz=Math.sin(a);
- const along=(dx*tx+dz*tz)/l,out=(dx*ox+dz*oz)/l;
- let dir=Math.abs(along)>.5?Math.sign(along):0;
- if(top&&out<-.5&&r<14.4)dir=-1;           // 5F에서 안쪽으로 들어오면 내려가는 방향
- if(!dir||(libSpiralLanding(s)&&out>.3&&!(top&&dir>0)))return null; // 층계참에서는 바깥으로 내릴 수 있다
- const radial=Math.max(-1,Math.min(1.3,((top&&dir>0?17.2:13)-r)*.6));
- let gx=tx*dir+ox*radial,gz=tz*dir+oz*radial;const n=Math.hypot(gx,gz);
- return{dx:gx/n,dz:gz/n,angle:a};
-}
 const libFloorY=f=>(f-1)*LIB_FH;
 const libWhichFloor=y=>clamp(Math.round(y/LIB_FH)+1,1,6);
 const libPolar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];

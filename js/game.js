@@ -137,7 +137,25 @@ const activeSolids=()=>inRoom?.library?LIB_SOLIDS:solids;
 function ground(x,z,y){let g=inRoom?0:height(x,z);for(const b of activeSolids())if(!b.step&&b.y1<=y+.55&&b.y1>g&&insideSolid(b,x,z))g=b.y1;
  if(inRoom?.library){const h=libStairHeight(x,z);if(h!==null&&h<=y+.55&&h>g)g=h}return g}
 const hit=(b,x,z,y)=>insideSolid(b,x,z,.33)&&b.y1>y+.55&&b.y0<y+1.7;
+// 계단 난간에 비스듬히 닿으면 덜덜거리지 않고 스쳐 지나가게 한 위치를 돌려준다. 계단 밖이면 null.
+function railSlide(dx,dz){
+  if(inRoom?.library){
+    const S=LIB_SPIRAL,x=P.x-LIB_IN_X,r=Math.hypot(x,P.z),h=libStairHeight(P.x,P.z);
+    if(h===null||Math.abs(P.y-h)>1.5||r<S.ri||r>S.ro-.3)return null;
+    const nx=x+dx,nz=P.z+dz,nr=Math.hypot(nx,nz),s=libSpiralS(nx,nz);if(s<0||s>S.end)return null;
+    const open=libSpiralLanding(s-1.8)&&libSpiralLanding(s+1.8); // 난간 끝 모서리에 걸리지 않게 조금 지나서 열어 준다
+    const k=clamp(nr,S.ri+.39,open?Infinity:S.ro-.39)/nr;return[LIB_IN_X+nx*k,nz*k];
+  }
+  if(inRoom||!inStair(P.x,P.z))return null;
+  const m=ST_W/2-.25,[a,b]=stCoord(P.x+dx,P.z+dz);
+  if(Math.abs(stCoord(P.x,P.z)[1])>m+.02||a<0||a>ST_LEN)return null;
+  return stPoint(a,clamp(b,-m,m));
+}
 function push(dx,dz){
+  const slide=railSlide(dx,dz);
+  if(slide&&!activeSolids().some(b=>hit(b,...slide,P.y)&&!hit(b,P.x,P.z,P.y))){
+    if(grounded){const next=ground(...slide,P.y);if(next>P.y&&next-P.y<=.55)P.y=next}
+    [P.x,P.z]=slide;return}
   for(const[ax,az]of[[dx,0],[0,dz]]){
     const x=P.x+ax,z=P.z+az;
     if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
@@ -155,13 +173,8 @@ function move(dt){
   if(!inRoom&&inStair(P.x,P.z))speed*=.72; // 계단에서는 조금 천천히
   const moving=len>.08;
   if(moving){
-    const fx=-Math.sin(yaw),fz=-Math.cos(yaw);let dx=fx*f-fz*r,dz=fz*f+fx*r;
-    // 도서관 원형계단: 진행 방향을 곡선에 맞추고 카메라도 함께 돌려 W만으로 이어서 걷는다.
-    const spiral=inRoom?.library?libSpiralGuide(P,dx,dz):null;
-    if(spiral){const l=Math.hypot(dx,dz);dx=spiral.dx*l;dz=spiral.dz*l}
+    const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
     heading=Math.atan2(dx,dz);const n=Math.ceil(speed*dt/.3);for(let i=0;i<n;i++)push(dx*speed*dt/n,dz*speed*dt/n);
-    if(spiral){yaw-=wrapAngle(Math.atan2(P.z,P.x-LIB_IN_X)-spiral.angle);
-      if(f>.5&&!ptrs.size)yaw+=wrapAngle(Math.atan2(-spiral.dx,-spiral.dz)-yaw)*(1-Math.exp(-dt*2.5))}
     walkT+=dt*speed*1.6;
   }
   const windy=!inRoom&&Math.hypot(P.x-STORM[0],P.z-STORM[1])<18;
@@ -178,7 +191,6 @@ function move(dt){
   return windy}
 const look=new T3.Vector3(),want=new T3.Vector3();
 let camY=0,camDist=0;
-const wrapAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function camBlocked(x,y,z){
   if(inRoom?.library)return LIB_SOLIDS.some(b=>!b.see&&insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1);
   if(inRoom?.rc)return Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1);
