@@ -27,7 +27,7 @@ function sign(text,x,y,z,scale=1,parent=scene){
 const X0=-215,X1=565,Z0=-505,Z1=700,S=2;
 const GW=(X1-X0)*S,GH=(Z1-Z0)*S;
 // Survey-contour interpolation, shifted so the base of the stairs is y=0.
-const land=terrainElevation;
+const land=engLand;
 const inStair=(x,z)=>{const[a,b]=stCoord(x,z);return a>=0&&a<=ST_LEN&&Math.abs(b)<=ST_W/2};
 const stairSegments=[];let cursor=0;
 for(let f=0;f<6;f++){for(let i=1;i<=13;i++){const n=f*13+i;stairSegments.push({start:cursor,end:cursor+TREAD,step:n,h:ST_RISE*n/78});cursor+=TREAD}
@@ -67,7 +67,7 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
 })();
 (function terrain(){
  const geo=new T3.PlaneGeometry(X1-X0,Z1-Z0,TERRAIN.nx-1,TERRAIN.nz-1);geo.rotateX(-Math.PI/2);geo.translate((X0+X1)/2,0,(Z0+Z1)/2);
- const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=land(x,z);if(inStair(x,z))y=Math.min(y,stepH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=engMeshLand(x,z);if(inStair(x,z))y=Math.min(y,stepH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
  const t=new T3.CanvasTexture(groundCv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;mesh(geo,new T3.MeshLambertMaterial({map:t}),0,0,0);
 })();
 // A survey-derived 2km × 2km backdrop, smoothly joined to the playable map.
@@ -259,6 +259,7 @@ function flatPoly(pts,y,c){
  const geo=new T3.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);mesh(geo,typeof c==='number'?mat(c):c,0,y,0);
 }
 for(const b of DATA.buildings){
+ if(createEngineeringBuilding(b))continue;
  if(b.kind==='library'){createLibraryExterior(b);continue}
  if(b.id===CUG_ID){createChangeUpGround(b);continue}
  const pts=b.pts,[x,z]=avg(pts),groundMin=Math.min(...pts.map(([x,z])=>land(x,z))),base=(TERRAIN.buildingBase[b.id]??groundMin)-.15,top=base+b.h;
@@ -281,6 +282,7 @@ for(const b of DATA.buildings){
  }
  if(b.id==='union'){const e=doorGeom.union;const y=top;box(x,y+4,z,5,8,5,0xa75642);mesh(new T3.ConeGeometry(4.3,3,4),0x535e62,x,y+9,z).rotation.y=Math.PI/4;const face=canvasTex(128,128,g=>{g.fillStyle='#eee';g.beginPath();g.arc(64,64,60,0,7);g.fill();g.strokeStyle='#222';g.lineWidth=6;g.beginPath();g.moveTo(64,22);g.lineTo(64,64);g.lineTo(90,80);g.stroke()});mesh(new T3.PlaneGeometry(3.7,3.7),new T3.MeshBasicMaterial({map:face,transparent:true}),x,y+5.5,z+2.51)}
 }
+createEngineeringCourt();
 /* plaza, fountain, Nobel park and water */
 const drops=[];
 {const [x,z]=FOUNTAIN,y=height(x,z);
@@ -308,7 +310,7 @@ sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
  for(let i=0;i<12000&&pos.length<1000;i++){
  const x=X0+6+rnd()*(X1-X0-12),z=Z0+6+rnd()*(Z1-Z0-12);
  if(!grass(x,z)||!grass(x+2,z)||!grass(x-2,z)||!grass(x,z+2)||!grass(x,z-2))continue;
- if(cugZone(x,z))continue;
+ if(cugZone(x,z)||engZone(x,z))continue;
  if(solids.some(b=>insideSolid(b,x,z,2))||Math.hypot(x-FOUNTAIN[0],z-FOUNTAIN[1])<14||Math.hypot(x-PARK[0],z-PARK[1])<12||Math.hypot(x-STORM[0],z-STORM[1])<12)continue;
  const [a,b]=stCoord(x,z);if(a>-12&&a<ST_LEN+13&&Math.abs(b)<18)continue;
  if(Object.values(DOORS).some(p=>Math.hypot(p[0]-x,p[2]-z)<8))continue;

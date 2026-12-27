@@ -130,7 +130,7 @@ $('prompt').onclick=()=>interact();
 $('mini').onclick=openMap;
 $('panel').addEventListener('pointerdown',e=>{if(e.target===$('panel'))closePanel()});
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'소리 켜기':'소리 끄기'};
-function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에서는 자전거를 탈 수 없어요.');if(inStair(P.x,P.z))return toast('78계단은 걸어서!');onBike=!onBike;$('bikeBtn').classList.toggle('on',onBike);beep(onBike?880:440)}
+function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에서는 자전거를 탈 수 없어요.');if(inStair(P.x,P.z)||engFlight(P.x,P.z))return toast('계단은 걸어서!');onBike=!onBike;$('bikeBtn').classList.toggle('on',onBike);beep(onBike?880:440)}
 function interact(){if(mode==='play')near?.fn()}
 
 /* ===== 9. 이동 ===== */
@@ -159,11 +159,12 @@ function push(dx,dz){
     [P.x,P.z]=slide;return}
   // 비스듬한 체인지업 그라운드 주변은 건물 축 방향으로 나눠 벽에 닿아도 부드럽게 미끄러진다.
   let axes=[[dx,0],[0,dz]];
+  if(!inRoom&&engZone(P.x,P.z))axes=[ENG_U,ENG_V].map(([a,b])=>{const k=dx*a+dz*b;return[a*k,b*k]});
   if(!inRoom&&cugZone(P.x,P.z))axes=[CUG_A,CUG_B].map(([a,b])=>{const k=dx*a+dz*b;return[a*k,b*k]});
   for(const[ax,az]of axes){
     const x=P.x+ax,z=P.z+az;
     if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
-    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
+    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||engFlight(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
     if((inRoom?.library||inRoom?.changeup)&&grounded&&P.y-ground(x,z,P.y)>1.0)continue;
     if((!inRoom||inRoom?.library||inRoom?.changeup)&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
     P.x=x;P.z=z}
@@ -174,7 +175,7 @@ function move(dt){
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
   let speed=((inRoom?.library||inRoom?.changeup)?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
-  if(!inRoom&&inStair(P.x,P.z))speed*=.72;
+  if(!inRoom&&(inStair(P.x,P.z)||engFlight(P.x,P.z)))speed*=.72;
   if(inRoom?.changeup&&cgiStairHeight(P.x,P.z,P.y)!==null)speed=Math.min(speed,run?4.6:3.5); // 계단에서는 조금 천천히
   const moving=len>.08;
   if(moving){
