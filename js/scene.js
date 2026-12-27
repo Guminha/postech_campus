@@ -39,7 +39,7 @@ const stepH=(x,z)=>stairAt(stCoord(x,z)[0]).h;
 const stairFlights=Array.from({length:6},(_,f)=>{const t=stairSegments.filter(s=>!s.landing&&Math.floor((s.step-1)/13)===f);return[t[0].start,t.at(-1).end,ST_RISE*f/6]});
 const stairH=(x,z)=>{const a=stCoord(x,z)[0];let h=0;for(const[s0,s1,h0]of stairFlights){if(a<s0-TREAD/2)break;h=h0+clamp((a-s0+TREAD/2)/(s1-s0),0,1)*ST_RISE/6}return a<.8?lerp(land(x,z),h,clamp(a/.8,0,1)):h}; // 맨 아랫단은 지면과 이어 준다
 const stepNumber=(x,z)=>stairAt(stCoord(x,z)[0]).step;
-const height=(x,z)=>inStair(x,z)?stairH(x,z):land(x,z);
+const height=(x,z)=>inStair(x,z)?stairH(x,z):cugDeck(x,z)??land(x,z);
 const groundCv=document.createElement('canvas');groundCv.width=GW;groundCv.height=GH;
 function trace(g,p){g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo((x-X0)*S,(z-Z0)*S):g.moveTo((x-X0)*S,(z-Z0)*S))}
 function fillPoly(g,p,c){trace(g,p);g.closePath();g.fillStyle=c;g.fill()}
@@ -260,6 +260,7 @@ function flatPoly(pts,y,c){
 }
 for(const b of DATA.buildings){
  if(b.kind==='library'){createLibraryExterior(b);continue}
+ if(b.id===CUG_ID){createChangeUpGround(b);continue}
  const pts=b.pts,[x,z]=avg(pts),groundMin=Math.min(...pts.map(([x,z])=>land(x,z))),base=(TERRAIN.buildingBase[b.id]??groundMin)-.15,top=base+b.h;
  // A small plinth fills any residual gap beneath buildings fitted to a sloping pad.
  if(groundMin<base-.10){
@@ -307,6 +308,7 @@ sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
  for(let i=0;i<12000&&pos.length<1000;i++){
  const x=X0+6+rnd()*(X1-X0-12),z=Z0+6+rnd()*(Z1-Z0-12);
  if(!grass(x,z)||!grass(x+2,z)||!grass(x-2,z)||!grass(x,z+2)||!grass(x,z-2))continue;
+ if(cugZone(x,z))continue;
  if(solids.some(b=>insideSolid(b,x,z,2))||Math.hypot(x-FOUNTAIN[0],z-FOUNTAIN[1])<14||Math.hypot(x-PARK[0],z-PARK[1])<12||Math.hypot(x-STORM[0],z-STORM[1])<12)continue;
  const [a,b]=stCoord(x,z);if(a>-12&&a<ST_LEN+13&&Math.abs(b)<18)continue;
  if(Object.values(DOORS).some(p=>Math.hypot(p[0]-x,p[2]-z)<8))continue;

@@ -156,7 +156,10 @@ function push(dx,dz){
   if(slide&&!activeSolids().some(b=>hit(b,...slide,P.y)&&!hit(b,P.x,P.z,P.y))){
     if(grounded){const next=ground(...slide,P.y);if(next>P.y&&next-P.y<=.55)P.y=next}
     [P.x,P.z]=slide;return}
-  for(const[ax,az]of[[dx,0],[0,dz]]){
+  // 비스듬한 체인지업 그라운드 주변은 건물 축 방향으로 나눠 벽에 닿아도 부드럽게 미끄러진다.
+  let axes=[[dx,0],[0,dz]];
+  if(!inRoom&&cugZone(P.x,P.z))axes=[CUG_A,CUG_B].map(([a,b])=>{const k=dx*a+dz*b;return[a*k,b*k]});
+  for(const[ax,az]of axes){
     const x=P.x+ax,z=P.z+az;
     if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
     if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
@@ -195,7 +198,7 @@ function camBlocked(x,y,z){
   if(inRoom?.library)return LIB_SOLIDS.some(b=>!b.see&&insideSolid(b,x,z,.055)&&y>b.y0&&y<b.y1);
   if(inRoom?.rc)return Math.abs(x-inRoom.cx)>inRoom.w/2-.15||Math.abs(z)>inRoom.d/2-.15||y>inRoom.ceiling-.15||solids.some(b=>insideSolid(b,x,z,.065)&&y>b.y0&&y<b.y1);
   if(inRoom)return false;
-  return y<height(x,z)+.3||solids.some(b=>b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3]);
+  return y<height(x,z)+.3||solids.some(b=>!b.see&&b.x1-b.x0>2&&insideSolid(b,x,z)&&y>b.y0&&y<b.y1)||crowns.some(c=>Math.hypot(x-c[0],y-c[1],z-c[2])<c[3]);
 }
 function cam(dt){
   // 눈높이는 부드럽게 따라가고, 시선 방향은 yaw/pitch 그대로 유지해 화면이 끄덕이지 않게 한다.
@@ -232,7 +235,7 @@ function findNear(){near=null;let best=1e9;for(const s of spots){const d=Math.hy
   const b=$('prompt');b.hidden=!near||mode!=='play';if(near){const t=matchMedia('(pointer:coarse)').matches?near.label:'E · '+near.label;if(b.textContent!==t)b.textContent=t}}
 function stampCheck(){if(inRoom)return;for(const[id,n,x,z,r,msg,y]of STAMPS){if(typeof x!=='number'||S_.got[id])continue;
   if(id==='tower'){if(Math.abs(P.y-TOWER_Y)<1.2&&Math.hypot(P.x-TOWER_DECK[0],P.z-TOWER_DECK[1])<r)collect(id)}else if(Math.hypot(P.x-x,P.z-z)<r&&Math.abs(P.y-height(x,z))<3)collect(id)}}
-const AREAS=[['RC · 11층 테라스',p=>RC_TERRACE&&Math.abs(p.y-RC_TERRACE.y)<1.7&&pointIn(p.x,p.z,RC_TERRACE.pts)],['78계단',p=>inStair(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
+const AREAS=[['RC · 11층 테라스',p=>RC_TERRACE&&Math.abs(p.y-RC_TERRACE.y)<1.7&&pointIn(p.x,p.z,RC_TERRACE.pts)],['78계단',p=>inStair(p.x,p.z)],['체인지업 그라운드',p=>cugZone(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
 let slowT=0,last=performance.now();
 function step(dt,t){
   if(mode==='play'){S_.T=(S_.T+dt/40)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
