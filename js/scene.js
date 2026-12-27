@@ -27,7 +27,7 @@ function sign(text,x,y,z,scale=1,parent=scene){
 const X0=-215,X1=565,Z0=-505,Z1=700,S=2;
 const GW=(X1-X0)*S,GH=(Z1-Z0)*S;
 // Survey-contour interpolation, shifted so the base of the stairs is y=0.
-const land=engLand;
+const land=jiLand;
 const inStair=(x,z)=>{const[a,b]=stCoord(x,z);return a>=0&&a<=ST_LEN&&Math.abs(b)<=ST_W/2};
 const stairSegments=[];let cursor=0;
 for(let f=0;f<6;f++){for(let i=1;i<=13;i++){const n=f*13+i;stairSegments.push({start:cursor,end:cursor+TREAD,step:n,h:ST_RISE*n/78});cursor+=TREAD}
@@ -39,7 +39,7 @@ const stepH=(x,z)=>stairAt(stCoord(x,z)[0]).h;
 const stairFlights=Array.from({length:6},(_,f)=>{const t=stairSegments.filter(s=>!s.landing&&Math.floor((s.step-1)/13)===f);return[t[0].start,t.at(-1).end,ST_RISE*f/6]});
 const stairH=(x,z)=>{const a=stCoord(x,z)[0];let h=0;for(const[s0,s1,h0]of stairFlights){if(a<s0-TREAD/2)break;h=h0+clamp((a-s0+TREAD/2)/(s1-s0),0,1)*ST_RISE/6}return a<.8?lerp(land(x,z),h,clamp(a/.8,0,1)):h}; // 맨 아랫단은 지면과 이어 준다
 const stepNumber=(x,z)=>stairAt(stCoord(x,z)[0]).step;
-const height=(x,z)=>inStair(x,z)?stairH(x,z):cugDeck(x,z)??land(x,z);
+const height=(x,z)=>inStair(x,z)?stairH(x,z):cugDeck(x,z)??jiStepHeight(x,z)??land(x,z);
 const groundCv=document.createElement('canvas');groundCv.width=GW;groundCv.height=GH;
 function trace(g,p){g.beginPath();p.forEach(([x,z],i)=>i?g.lineTo((x-X0)*S,(z-Z0)*S):g.moveTo((x-X0)*S,(z-Z0)*S))}
 function fillPoly(g,p,c){trace(g,p);g.closePath();g.fillStyle=c;g.fill()}
@@ -48,7 +48,7 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
  const g=groundCv.getContext('2d',{willReadFrequently:true});g.fillStyle='#88a773';g.fillRect(0,0,GW,GH);
  let seed=16;const r=()=>(seed=seed*16807%2147483647)/2147483647;
  for(let i=0;i<16000;i++){g.fillStyle=r()<.5?'#85a36f':'#8eac79';g.fillRect(r()*GW,r()*GH,3+r()*10,3+r()*10)}
- for(const a of DATA.areas)fillPoly(g,a.pts,({green:'#7d9f68',pitch:'#5d9261',parking:'#9caaa8',water:'#76b6cf'})[a.kind]);
+ for(const a of DATA.areas)fillPoly(g,a.pts,a.id==='136186983'?'#42665b':({green:'#7d9f68',pitch:'#5d9261',parking:'#9caaa8',water:'#76b6cf'})[a.kind]);
  for(const a of DATA.areas.filter(a=>a.kind==='pitch')){
   trace(g,a.pts);g.closePath();g.lineWidth=2;g.strokeStyle='#f4f4db';g.stroke();
   const c=avg(a.pts),p=a.pts;strokePath(g,[[c[0]-8,c[1]],[c[0]+8,c[1]]],.25,'#eef1d9');
@@ -61,13 +61,14 @@ function strokePath(g,p,w,c){trace(g,p);g.lineWidth=w*S;g.lineCap=g.lineJoin='ro
  strokePath(g,[LIFT_EXIT,stPoint(TOWER_A,-3),stPoint(-1,0)],3.4,'#d9d7ce');
  strokePath(g,[stPoint(ST_LEN+4,0),stPoint(ST_LEN+8,-10),STORM],3.5,'#d4cbb7');
  for(const b of DATA.buildings)fillPoly(g,b.pts,'#b8b5ad');
+ paintJigok(g);
  {const d=doorGeom.dorm;strokePath(g,[[d.mx,d.mz],[d.x,d.z],[d.x+d.dx*5,d.z+d.dz*5]],3.0,'#d8d4c9');}
  // central plaza and the square below the new stairs
  for(const [c,r] of [[FOUNTAIN,12],[PARK,4]]){g.fillStyle='#d1c9b6';g.beginPath();g.arc((c[0]-X0)*S,(c[1]-Z0)*S,r*S,0,Math.PI*2);g.fill()}
 })();
 (function terrain(){
  const geo=new T3.PlaneGeometry(X1-X0,Z1-Z0,TERRAIN.nx-1,TERRAIN.nz-1);geo.rotateX(-Math.PI/2);geo.translate((X0+X1)/2,0,(Z0+Z1)/2);
- const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=engMeshLand(x,z);if(inStair(x,z))y=Math.min(y,stepH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
+ const p=geo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=jiMeshLand(x,z);if(inStair(x,z))y=Math.min(y,stepH(x,z))-.32;p.setY(i,y)}geo.computeVertexNormals();
  const t=new T3.CanvasTexture(groundCv);t.colorSpace=T3.SRGBColorSpace;t.anisotropy=8;mesh(geo,new T3.MeshLambertMaterial({map:t}),0,0,0);
 })();
 // A survey-derived 2km × 2km backdrop, smoothly joined to the playable map.
@@ -259,6 +260,7 @@ function flatPoly(pts,y,c){
  const geo=new T3.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);mesh(geo,typeof c==='number'?mat(c):c,0,y,0);
 }
 for(const b of DATA.buildings){
+ if(b.id===JI_ID){const start=scene.children.length;createJigokBuilding(b);engRemember(start);continue}
  if(createEngineeringBuilding(b))continue;
  if(b.kind==='library'){createLibraryExterior(b);continue}
  if(b.id===CUG_ID){createChangeUpGround(b);continue}
@@ -295,10 +297,11 @@ const PED={x:PED_POS[0],z:PED_POS[1],y:height(...PED_POS)};
 box(PED.x,PED.y+.8,PED.z,1.8,1.6,1.8,0x55595f);solid(PED.x,PED.z,1.8,1.8,PED.y-1,PED.y+1.6);sign('미래의 한국 과학자',PED.x,PED.y+4.3,PED.z,.65);
 {const[x,z]=STATUE_POS,y=height(x,z);box(x,y+.7,z,2.4,1.4,2.4,0x77746e);box(x,y+2.3,z,1.1,1.8,.7,0x72614a);mesh(new T3.SphereGeometry(.45,12,10),0x72614a,x,y+3.6,z);solid(x,z,2.4,2.4,y-1,y+4);sign('설립이사장 조각상',x,y+5,z,.55)}
 for(const a of DATA.areas.filter(q=>q.kind==='water')){
+ if(a.id==='136186983'){const start=scene.children.length;createJigokLandscape();for(const o of scene.children.slice(start))if(o.isMesh&&!o.isInstancedMesh&&!Array.isArray(o.material)&&!o.material.transparent)ENG_STATIC.push(o);engBatch();polySolid(a.pts,JI_WATER-3,JI_WATER+1.2);continue}
  const h=(TERRAIN.waterLevel[a.id]??land(...avg(a.pts)))+.07;flatPoly(a.pts,h,new T3.MeshPhongMaterial({color:0x599eb8,shininess:42,specular:0x486c72,side:T3.DoubleSide}));
  polySolid(a.pts,h-3,h+1.2);
 }
-sign('지곡연못',POND[0],height(...POND)+3.3,POND[1],.85);sign('폭풍의 언덕',STORM[0],height(...STORM)+3.5,STORM[1],.85);
+sign('지곡연못',POND_GOAL[0],height(...POND_GOAL)+2.2,POND_GOAL[1],.62);sign('폭풍의 언덕',STORM[0],height(...STORM)+3.5,STORM[1],.85);
 sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
 /* Ground vegetation distributed away from OSM paths and physical obstacles */
 {let seed=99;const rnd=()=>(seed=seed*16807%2147483647)/2147483647,g=groundCv.getContext('2d',{willReadFrequently:true}),pixels=g.getImageData(0,0,GW,GH).data,pos=[];
@@ -306,11 +309,11 @@ sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
  // Dense planting on the hillside visible in the construction rendering.
  for(let i=0;i<16;i++){const a=-5+i*2.6,b=-10-(i%3)*3.7,[x,z]=stPoint(a,b);if(!solids.some(o=>insideSolid(o,x,z,2))&&grass(x,z))pos.push([x,z,1.1+rnd()*.45])}
  // 생활관 사이 숲 (참고 항공사진). 건물 및 실제 보행로와 겹치지 않는 곳에 한정.
- for(let i=0;i<700&&pos.length<130;i++){const x=-173+rnd()*365,z=-388+rnd()*331;if(!grass(x,z)||!grass(x+1.4,z)||!grass(x-1.4,z)||!grass(x,z+1.4)||!grass(x,z-1.4))continue;if(solids.some(o=>insideSolid(o,x,z,2.7))||pos.some(p=>Math.hypot(p[0]-x,p[1]-z)<5.6)||Math.hypot(x-DOORS.dorm[0],z-DOORS.dorm[2])<8)continue;pos.push([x,z,.9+rnd()*.8])}
+ for(let i=0;i<700&&pos.length<130;i++){const x=-173+rnd()*365,z=-388+rnd()*331;if(jiZone(x,z)||!grass(x,z)||!grass(x+1.4,z)||!grass(x-1.4,z)||!grass(x,z+1.4)||!grass(x,z-1.4))continue;if(solids.some(o=>insideSolid(o,x,z,2.7))||pos.some(p=>Math.hypot(p[0]-x,p[1]-z)<5.6)||Math.hypot(x-DOORS.dorm[0],z-DOORS.dorm[2])<8)continue;pos.push([x,z,.9+rnd()*.8])}
  for(let i=0;i<12000&&pos.length<1000;i++){
  const x=X0+6+rnd()*(X1-X0-12),z=Z0+6+rnd()*(Z1-Z0-12);
  if(!grass(x,z)||!grass(x+2,z)||!grass(x-2,z)||!grass(x,z+2)||!grass(x,z-2))continue;
- if(cugZone(x,z)||engZone(x,z))continue;
+ if(cugZone(x,z)||engZone(x,z)||jiZone(x,z))continue;
  if(solids.some(b=>insideSolid(b,x,z,2))||Math.hypot(x-FOUNTAIN[0],z-FOUNTAIN[1])<14||Math.hypot(x-PARK[0],z-PARK[1])<12||Math.hypot(x-STORM[0],z-STORM[1])<12)continue;
  const [a,b]=stCoord(x,z);if(a>-12&&a<ST_LEN+13&&Math.abs(b)<18)continue;
  if(Object.values(DOORS).some(p=>Math.hypot(p[0]-x,p[2]-z)<8))continue;
@@ -321,5 +324,6 @@ sign('노벨동산',PARK[0],height(...PARK)+4.5,PARK[1],.85);
 const bulb=new T3.MeshBasicMaterial({color:0x999999});
 function lamp(x,z){const y=height(x,z);box(x,y+2.2,z,.14,4.4,.14,0x515c60);box(x,y+4.4,z,.65,.13,.24,bulb);solid(x,z,.24,.24,y-1,y+4)}
 for(const b of [-1,1])for(let i=0;i<3;i++){const [x,z]=stPoint((i+.5)*ST_LEN/3,b*(ST_W/2+1.25));lamp(x,z)}
-for(const p of [FOUNTAIN,LIB,PARK,POND]){lamp(p[0]-8,p[1]+7);lamp(p[0]+8,p[1]+7)}
+for(const p of [FOUNTAIN,LIB,PARK]){lamp(p[0]-8,p[1]+7);lamp(p[0]+8,p[1]+7)}
+for(const p of [[77,-63],[104,-56],[52,-31],[123,-12]])if(!pointIn(...p,JI_POND))lamp(...p);
 const stars=(()=>{const a=[];for(let i=0;i<500;i++){const u=Math.random()*Math.PI*2,v=Math.random()*1.3+.1;a.push(Math.cos(u)*Math.cos(v)*600,Math.sin(v)*600,Math.sin(u)*Math.cos(v)*600)}const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(a,3));const p=new T3.Points(g,new T3.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false}));scene.add(p);return p})();

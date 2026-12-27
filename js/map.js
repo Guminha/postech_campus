@@ -16,6 +16,7 @@ const mapCv=document.createElement('canvas');mapCv.width=GW;mapCv.height=GH;
  for(const f of ENG_FLIGHTS)for(let j=0;j<f.n;j++){const a=f.s+(f.e-f.s)*j/f.n;strokePath(g,[engPoint(a,engMid(a)-engWidth(a)),engPoint(a,engMid(a)+engWidth(a))],.13,'#a8a49d')}
  {const [x,z]=engPoint(...ENG_PLAZA);g.fillStyle='#e6d5b9';g.beginPath();g.arc(mx(x),mz(z),16.1*S,0,Math.PI*2);g.fill();g.strokeStyle='#a7a6a0';g.lineWidth=1.5*S;g.beginPath();g.arc(mx(x),mz(z),13*S,0,Math.PI*2);g.stroke();g.fillStyle='#575d51';g.beginPath();g.arc(mx(x),mz(z),2*S,0,Math.PI*2);g.fill()}
  for(const b of DATA.buildings){fillPoly(g,b.pts,b.id==='d21'?'#d7a45c':b.source==='osm'?'#a3aab4':'#c5b5ab');trace(g,b.pts);g.closePath();g.strokeStyle='#faf8f3';g.lineWidth=1.4;g.stroke()}
+ paintJigok(g,true);
  for(const seg of stairSegments){const p=stRect((seg.start+seg.end)/2,0,ST_W,seg.end-seg.start);fillPoly(g,p,seg.landing?'#f1eee5':'#ccc9bd')}
  fillPoly(g,stRect(TOWER_A,TOWER_B,SHAFT_WIDTH,SHAFT_DEPTH),'#475569');
  fillPoly(g,DECK_OUTLINE,'#8194a6');

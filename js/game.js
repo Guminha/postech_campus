@@ -50,12 +50,16 @@ function room(id,name,i,w,d,floorC,wallC,opts={}){
   R.npc=(x,z,shirt,who,line,ry=0)=>{const o=person(shirt);o.position.set(cx+x,0,z);o.rotation.y=ry;npcs.push(o);spot(cx+x,0,z,2.4,who+'와 대화',()=>talk(who,line))};
   return R}
 buildRCInteriors();
-{ const R=room('jigok','지곡회관 식당',1,22,16,0xd9d2c5,0xf1e3cc);
-  R.put(0,0,-7,12,1.1,1.2,0x8d8478);sign('학생식당',R.cx,3,-7.6,.5);
-  for(const x of[-7,-2.5,2.5,7])for(const z of[-2.5,2]){R.put(x,.7,z,2.2,.12,1.3,0xb07a4f);R.put(x,0,z,.3,.7,.3,0x555555,false);for(const s of[-1,1])R.put(x,0,z+s*1.05,1.6,.45,.4,0x6b4a32,false)}
-  const eat=(n,msg)=>[n,()=>{boost=40;beep(660);toast(msg+' (40초 동안 발이 빨라져요)')}];
-  spot(R.cx,0,-5.6,2.4,'주문하기',()=>talk('배식대','오늘은 뭘 먹을까?',[eat('돈까스','3초 만에 나온 돈까스!'),eat('철솥비빔밥','뜨끈한 철솥비빔밥!'),eat('짜장면','폭풍의 언덕에서 먹으면 더 맛있다던 짜장면!'),['다음에']]));
-  R.npc(-4.5,.5,0x2e7d5b,'밥 먹는 선배','시험 기간엔 밥 먹는 시간이 유일한 휴식이야.');
+buildJigokInteriors();
+function enterJigok(key){
+ const d=JI_DOOR.find(d=>d.key===key),R=rooms[d?.room||'jigok'],arch=key==='arch';
+ backTo=jiOutside[key]||jiOutside.rear;
+ const x=R.cx+(arch?-8:key==='side'?8:0),y=arch?.9:0,z=R.d/2-(arch?1.5:3.0);
+ warp(x,y,z,Math.PI,()=>{inRoom=R;grounded=true;pitch=.17;zoom=4.0;if(R.id==='jigok')collect('jigok');toast(R.name)});
+}
+function jigokInsideFloor(id){
+ const R=rooms[id];if(id==='jigok')backTo=jiOutside.rear;else backTo=jiOutside.side;
+ warp(R.cx,0,-R.d/2+4,0,()=>{inRoom=R;grounded=true;pitch=.17;zoom=4;if(id==='jigok')collect('jigok');toast(R.name)});
 }
 let quizI=0,score=0;
 buildLibraryInterior();
@@ -89,7 +93,7 @@ function fade(fn){$('fade').classList.add('on');mode='warp';near=null;$('prompt'
 let snapCam=true;
 function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;const rc=x>900&&Object.values(rooms).some(r=>r.rc&&Math.abs(x-r.cx)<r.w/2+1);pitch=rc?.13:x>900?.45:.3;zoom=rc?3.0:x>900?5.5:7;snapCam=true}
 function warp(x,y,z,a,after){fade(()=>{onBike=false;$('bikeBtn').classList.remove('on');place(x,y,z,a);after?.()})}
-function enter(id,out){if(id==="changeup")return cgiEnter(2);if(id==="library")return libraryEnter(1);const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
+function enter(id,out){if(id==="jigok")return enterJigok("rear");if(id==="changeup")return cgiEnter(2);if(id==="library")return libraryEnter(1);const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
 const DORM_OUT=DOORS.dorm;
 function leave(){if(inRoom?.changeup)return cgiExit(cgiFloor(P.y)===0?0:2);if(inRoom?.library)return libraryExit(libWhichFloor(P.y)>=5?5:1);const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}
 function home(){inRoom=rooms.dorm;backTo=DORM_OUT;const [x,z,a]=inRoom.spawn;place(inRoom.cx+x,0,z,a);pitch=.10;zoom=2.6}
@@ -130,7 +134,7 @@ $('prompt').onclick=()=>interact();
 $('mini').onclick=openMap;
 $('panel').addEventListener('pointerdown',e=>{if(e.target===$('panel'))closePanel()});
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'소리 켜기':'소리 끄기'};
-function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에서는 자전거를 탈 수 없어요.');if(inStair(P.x,P.z)||engFlight(P.x,P.z))return toast('계단은 걸어서!');onBike=!onBike;$('bikeBtn').classList.toggle('on',onBike);beep(onBike?880:440)}
+function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에서는 자전거를 탈 수 없어요.');if(inStair(P.x,P.z)||engFlight(P.x,P.z)||jiStepHeight(P.x,P.z)!==null)return toast('계단은 걸어서!');onBike=!onBike;$('bikeBtn').classList.toggle('on',onBike);beep(onBike?880:440)}
 function interact(){if(mode==='play')near?.fn()}
 
 /* ===== 9. 이동 ===== */
@@ -164,7 +168,7 @@ function push(dx,dz){
   for(const[ax,az]of axes){
     const x=P.x+ax,z=P.z+az;
     if(activeSolids().some(b=>hit(b,x,z,P.y)&&!hit(b,P.x,P.z,P.y)))continue;
-    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||engFlight(x,z)||nearLibraryBridge(x,z)?.4:.06))continue}
+    if(!inRoom){const g=ground(x,z,P.y),current=ground(P.x,P.z,P.y),rise=g-Math.max(P.y,current);if(rise>Math.hypot(ax,az)*.85+(inStair(x,z)||engFlight(x,z)||jiStepHeight(x,z)!==null||nearLibraryBridge(x,z)?.4:.06))continue}
     if((inRoom?.library||inRoom?.changeup)&&grounded&&P.y-ground(x,z,P.y)>1.0)continue;
     if((!inRoom||inRoom?.library||inRoom?.changeup)&&grounded){const next=ground(x,z,P.y);if(next>P.y&&next-P.y<=.55)P.y=next;}
     P.x=x;P.z=z}
@@ -229,7 +233,8 @@ function world(dt,t){
   LIB_INTERIOR.visible=!!inRoom?.library;
   CGI_GROUP.visible=!!inRoom?.changeup;
   for(const [s,w,h] of worldSigns){const d=camera.position.distanceTo(s.position);const k=Math.min(1,d/45);s.scale.set(w*k,h*k,1);s.visible=d<210;}
-  const h=S_.T,nightK=h<5||h>=20?1:h<7?(7-h)/2:h>18?(h-18)/2:0,duskK=Math.max(0,1-Math.abs(h-18.3)/1.8,1-Math.abs(h-6)/1.3);
+  jigokAnimate(t);
+ const h=S_.T,nightK=h<5||h>=20?1:h<7?(7-h)/2:h>18?(h-18)/2:0,duskK=Math.max(0,1-Math.abs(h-18.3)/1.8,1-Math.abs(h-6)/1.3);
   sky.copy(day).lerp(night,nightK).lerp(dusk,duskK*.75);scene.background.copy(sky);scene.fog.color.copy(sky);
   const indoor=!!inRoom;hemi.groundColor.set(indoor?0xc6c6c5:0x6b7a55);hemi.intensity=indoor?2.2:lerp(2,.55,nightK);sun.intensity=indoor?.8:lerp(1.9,.15,nightK);
   stars.visible=nightK>.5&&!indoor;stars.position.copy(camera.position);bulb.color.set(nightK>.4||duskK>.6?0xfff0b0:0x999999);for(const m of lit)m.emissiveIntensity=nightK*.55;
@@ -240,7 +245,7 @@ function findNear(){near=null;let best=1e9;for(const s of spots){const d=Math.hy
   const b=$('prompt');b.hidden=!near||mode!=='play';if(near){const t=matchMedia('(pointer:coarse)').matches?near.label:'E · '+near.label;if(b.textContent!==t)b.textContent=t}}
 function stampCheck(){if(inRoom)return;for(const[id,n,x,z,r,msg,y]of STAMPS){if(typeof x!=='number'||S_.got[id])continue;
   if(id==='tower'){if(Math.abs(P.y-TOWER_Y)<1.2&&Math.hypot(P.x-TOWER_DECK[0],P.z-TOWER_DECK[1])<r)collect(id)}else if(Math.hypot(P.x-x,P.z-z)<r&&Math.abs(P.y-height(x,z))<3)collect(id)}}
-const AREAS=[['RC · 11층 테라스',p=>RC_TERRACE&&Math.abs(p.y-RC_TERRACE.y)<1.7&&pointIn(p.x,p.z,RC_TERRACE.pts)],['78계단',p=>inStair(p.x,p.z)],['체인지업 그라운드',p=>cugZone(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
+const AREAS=[['RC · 11층 테라스',p=>RC_TERRACE&&Math.abs(p.y-RC_TERRACE.y)<1.7&&pointIn(p.x,p.z,RC_TERRACE.pts)],['78계단',p=>inStair(p.x,p.z)],['체인지업 그라운드',p=>cugZone(p.x,p.z)],['폭풍의 언덕',p=>Math.hypot(p.x-STORM[0],p.z-STORM[1])<20],['지곡회관 · 지곡연못',p=>jiZone(p.x,p.z)],['기숙사·생활 지역',p=>p.z<-45||Math.hypot(p.x-ST_BOTTOM[0],p.z-ST_BOTTOM[1])<13],['노벨동산',p=>Math.hypot(p.x-PED.x,p.z-PED.z)<35],['박태준학술정보관 일대',p=>Math.hypot(p.x-LIB[0],p.z-LIB[1])<85],['RIST 지역',p=>p.z>490],['교사 지역',()=>true]];
 let slowT=0,last=performance.now();
 function step(dt,t){
   if(mode==='play'){S_.T=(S_.T+dt/40)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
