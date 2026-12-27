@@ -5,6 +5,8 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  try{
  const p=await b.newPage({viewport:{width:1100,height:760}}),errors=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)});
+ // Simulate an earlier saved night, with an existing earned stamp.
+ await p.addInitScript(()=>localStorage.setItem('postech-openworld-osm-v2',JSON.stringify({T:23,got:{st78:1},done:false})));
  await p.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
  await p.waitForFunction(()=>window.__game,{},{timeout:60000});
  await p.waitForFunction(()=>renderer.info.render.calls>0,{},{timeout:60000});
@@ -12,6 +14,16 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  await p.locator('#start').click({timeout:60000});
  await p.waitForFunction(()=>mode==='play'&&inRoom?.id==='dorm');
  await p.evaluate(()=>{renderer.render=()=>{}});
+ assert.ok(await p.evaluate(()=>Math.abs(S_.T-10)<.1&&S_.got.st78===1&&SECONDS_PER_GAME_HOUR===300));
+ await p.waitForFunction(()=>!scene.getObjectByName('Winter snowfall').visible);
+ await p.keyboard.press('t');
+ await p.getByRole('button',{name:'밤 22:00',exact:true}).click();
+ await p.waitForFunction(()=>mode==='play'&&Math.abs(S_.T-22)<.1);
+ await p.locator('#clock').click();
+ await p.getByRole('button',{name:'낮 12:00',exact:true}).click();
+ await p.waitForFunction(()=>mode==='play'&&Math.abs(S_.T-12)<.1);
+ assert.match(await p.locator('#clock').innerText(),/^12:00/);
+ console.log('PASS morning start, retained stamp, time controls and indoor snowfall hidden');
  const inventory=await p.evaluate(()=>({zones:CampusZones.ids(),rooms:Object.keys(rooms),stamps:STAMPS.length,solids:solids.length,libSolids:LIB_SOLIDS.length,cgiSolids:CGI_SOLIDS.length,rc:rooms.rcLobby.cx,jigok1:rooms.jigok1.cx}));
  for(const zone of ["stairs","changeup","engineering","jigok","residence","library","tongjip"])assert.ok(inventory.zones.includes(zone));assert.ok(inventory.rooms.length>=14);assert.ok(inventory.stamps>=12);assert.notEqual(inventory.rc,inventory.jigok1);
  assert.ok(inventory.solids>1000&&inventory.libSolids>100&&inventory.cgiSolids>100);
@@ -50,7 +62,15 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
   }
   await p.evaluate(()=>leave());await expectRoom(null);
  }
- console.log('PASS Jigok three portals / 1F stairs');
+ const snow=await p.evaluate(()=>{
+  const f=scene.getObjectByName('Winter snowfall'),a=f.geometry.attributes.position;
+  winterSnow.update(0,0,camera.position,true);
+  const before=Array.from(a.array);
+  winterSnow.update(.25,1,camera.position,true);
+  return f.visible&&a.count===1100&&before.some((v,i)=>i%3===1&&a.array[i]<v)&&Array.from(a.array).every(Number.isFinite);
+ });
+ assert.ok(snow);
+ console.log('PASS Jigok three portals / 1F stairs and animated outdoor snowfall');
  await p.evaluate(()=>{mode='play';inRoom=null;place(...DOORS.library);grounded=true;findNear();interact()});await expectRoom('library');
  const lib=await p.evaluate(()=>{const levels=Array.from({length:6},(_,i)=>Math.abs(ground(LIB_IN_X-17.6,-9,libFloorY(i+1))-libFloorY(i+1))<.01);return levels});
  assert.ok(lib.every(Boolean));await p.evaluate(()=>leave());await expectRoom(null);
@@ -61,8 +81,8 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  await p.evaluate(()=>leave());await expectRoom(null);console.log('PASS library and ChangeUp entry, floors and elevator');
  await p.keyboard.press('m');await p.waitForFunction(()=>mode==='panel'&&!$('panel').hidden);assert.equal(await p.locator('#stamps li').count(),inventory.stamps);
  await p.keyboard.press('Escape');await p.waitForFunction(()=>mode==='play');
- const saved=await p.evaluate(()=>{collect('jigok');save();return JSON.parse(localStorage.getItem(KEY)).got.jigok});
- assert.equal(saved,1);assert.deepEqual(errors,[]);
+ const saved=await p.evaluate(()=>{collect('jigok');save();const d=JSON.parse(localStorage.getItem(KEY));return d.got.st78===1&&d.got.jigok===1&&!('T' in d)});
+ assert.equal(saved,true);assert.deepEqual(errors,[]);
  console.log('PASS campus map, stamps, save; no JavaScript errors');
  } finally {await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
