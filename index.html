@@ -5,7 +5,7 @@
 <title>포스텍 오픈월드</title>
 <meta name="description" content="포스텍(POSTECH) 캠퍼스를 걸어 다니며 명소 스탬프 12개를 모으는 3D 오픈월드 팬 게임. OSM 기반 지도, 새 78계단, 폭풍의 언덕, 지곡연못, 도서관 퀴즈가 있는 저폴리곤 3인칭 탐험 게임. 학교와 관계없는 비공식 작품.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=winter1">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="포스텍 3D 캠퍼스"></canvas>
@@ -18,9 +18,9 @@
 
 <div id="hud" hidden>
   <div id="place"></div><div id="count"></div><div id="guide"></div>
-  <div id="mapbox"><canvas id="mini" width="320" height="320" aria-label="지도 열기"></canvas><div id="clock"></div></div>
+  <div id="mapbox"><canvas id="mini" width="320" height="320" aria-label="지도 열기"></canvas><button id="clock" type="button" aria-label="캠퍼스 시간 변경" title="시간 변경 (T)">10:00 · 시간 변경</button></div>
   <button id="prompt" hidden></button>
-  <div id="keys"><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프 <b>E</b> 상호작용 <b>Q</b> 자전거 <b>M</b> 지도 <b>드래그</b> 시점</div>
+  <div id="keys"><b>WASD</b> 이동 <b>Shift</b> 달리기 <b>Space</b> 점프 <b>E</b> 상호작용 <b>Q</b> 자전거 <b>M</b> 지도 <b>T</b> 시간 <b>드래그</b> 시점</div>
   <div id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자 · ODbL</a> · <a href="https://map.ngii.go.kr/" target="_blank" rel="noopener">국토지리정보원 수치지도 (2025)</a></div><div id="tools"><button id="mute">소리 끄기</button></div>
   <div id="stick"><i></i></div>
   <div id="pad"><button id="bikeBtn">자전거</button><button id="run">달리기</button><button id="jump">점프</button></div>
@@ -59,9 +59,10 @@
 <script defer src="js/core/map.js?v=team1"></script>
 <script defer src="js/core/actors.js?v=team1"></script>
 <script defer src="js/core/rooms.js?v=team1"></script>
-<script defer src="js/core/state.js?v=team1"></script>
-<script defer src="js/core/input.js?v=team1"></script>
+<script defer src="js/core/state.js?v=winter1"></script>
+<script defer src="js/core/input.js?v=winter1"></script>
 <script defer src="js/core/movement.js?v=team1"></script>
-<script defer src="js/core/runtime.js?v=team1"></script>
+<script defer src="js/core/weather.js?v=winter1"></script>
+<script defer src="js/core/runtime.js?v=winter1"></script>
 </body>
 </html>
