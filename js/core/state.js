@@ -5,7 +5,7 @@ const S_={got:{},T:DEFAULT_TIME,done:false,started:false};
 const KEY='postech-openworld-osm-v2';
 function save(){try{localStorage.setItem(KEY,JSON.stringify({got:S_.got,done:S_.done}))}catch{}}
 function load(d){if(!d||typeof d!=='object')return;if(d.got)for(const s of STAMPS)if(d.got[s[0]])S_.got[s[0]]=1;S_.done=!!d.done}
-const P=new T3.Vector3();let vy=0,heading=0,yaw=0,pitch=.3,zoom=7,mode='title',near=null,boost=0,onBike=false,inRoom=null,backTo=null,muted=false,ac=null,grounded=true;
+const P=new T3.Vector3();let vy=0,heading=0,yaw=0,pitch=.3,zoom=7,mode='title',near=null,boost=0,onScooter=false,inRoom=null,backTo=null,muted=false,ac=null,grounded=true;
 function beep(f,t=0){if(!ac||muted)return;const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.09,s);g.gain.exponentialRampToValueAtTime(.001,s+.25);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+.3)}
 let toastT;function toast(t,ms=3200){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),ms)}
 function talk(who,line,opts=[['알겠어']]){mode='talk';for(const k in keys)keys[k]=0;$('who').textContent=who;$('line').textContent=line;$('opts').replaceChildren(...opts.map(([n,fn])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{$('talk').hidden=true;mode='play';cv.focus({preventScroll:true});fn?.()};return b}));$('talk').hidden=false;$('prompt').hidden=true;$('opts').firstChild.focus({preventScroll:true})}
@@ -29,7 +29,14 @@ function sleep(t){fade(()=>{S_.T=t;toast(t<12?'좋은 아침!':t<20?'노을이 �
 function fade(fn){$('fade').classList.add('on');mode='warp';near=null;$('prompt').hidden=true;setTimeout(()=>{fn();$('fade').classList.remove('on');mode='play';stampCheck();findNear();},260)}
 let snapCam=true;
 function place(x,y,z,a){P.set(x,y,z);vy=0;heading=a;yaw=a+Math.PI;const rc=x>900&&Object.values(rooms).some(r=>r.rc&&Math.abs(x-r.cx)<r.w/2+1);pitch=rc?.13:x>900?.45:.3;zoom=rc?3.0:x>900?5.5:7;snapCam=true}
-function warp(x,y,z,a,after){fade(()=>{onBike=false;$('bikeBtn').classList.remove('on');place(x,y,z,a);after?.()})}
+function setScooterMounted(mounted){
+  if(onScooter===mounted)return;
+  onScooter=mounted;
+  const b=$('scooterBtn');b.classList.toggle('on',mounted);b.setAttribute('aria-pressed',String(mounted));
+  b.textContent=mounted?'내리기':'스윙';
+  jumpQ=0;syncPlayerPose();
+}
+function warp(x,y,z,a,after){setScooterMounted(false);fade(()=>{place(x,y,z,a);after?.()})}
 function enter(id,out){const custom=CampusZones.room(id);if(custom?.enter)return custom.enter();const R=rooms[id];backTo=out;warp(R.cx,0,R.d/2-3.6,Math.PI,()=>{inRoom=R;if(STAMPS.some(s=>s[0]===id))collect(id)})}
 const DORM_OUT=DOORS.dorm;
 function leave(){const custom=CampusZones.room(inRoom?.id);if(custom?.exit)return custom.exit();const o=backTo||DORM_OUT;warp(o[0],o[1],o[2],o[3],()=>inRoom=null)}

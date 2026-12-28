@@ -24,6 +24,34 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  await p.waitForFunction(()=>mode==='play'&&Math.abs(S_.T-12)<.1);
  assert.match(await p.locator('#clock').innerText(),/^12:00/);
  console.log('PASS morning start, retained stamp, time controls and indoor snowfall hidden');
+ await p.keyboard.press('q');
+ assert.ok(await p.evaluate(()=>!onScooter&&!scooter.visible&&$('scooterBtn').getAttribute('aria-pressed')==='false'));
+ // Use an open landing beside 78 stairs, then verify mounting and rolling.
+ await p.evaluate(()=>{inRoom=null;const [x,z]=stPoint(-6,0);place(x,height(x,z),z,0);grounded=true;});
+ await p.keyboard.press('q');
+ await p.waitForFunction(()=>onScooter&&scooter.visible&&$('scooterBtn').getAttribute('aria-pressed')==='true');
+ const ride=await p.evaluate(()=>{
+   const initial=P.clone(),wheel=scooter.userData.wheels[0].rotation.x;
+   keys.KeyW=1;for(let i=0;i<5;i++)move(.02);keys.KeyW=0;
+   jumpQ=.1;move(.02);
+   const board=Math.abs(me.position.y-P.y-scooter.userData.deckTop)<.001;
+   return {travel:Math.hypot(P.x-initial.x,P.z-initial.z),rolling:scooter.userData.wheels[0].rotation.x!==wheel,
+    grounded,standing:board&&me.userData.legs.every(l=>Math.abs(l.rotation.x)<.1)&&me.userData.arms.every(a=>a.rotation.x<-.9)};
+ });
+ assert.ok(ride.travel>.25&&ride.rolling&&ride.grounded&&ride.standing);
+ await p.keyboard.press('q');
+ assert.ok(await p.evaluate(()=>!onScooter&&!scooter.visible&&$('scooterBtn').textContent==='스윙'));
+ // Auto-dismount on stairs and reject a new mount there.
+ const stairSafety=await p.evaluate(()=>{
+   const [a,b]=stPoint(-.2,0);place(a,height(a,b),b,0);grounded=true;toggleScooter();
+   const [x,z]=stPoint(1,0);place(x,height(x,z),z,0);move(.02);
+   const dismounted=!onScooter&&!scooter.visible&&$('scooterBtn').getAttribute('aria-pressed')==='false';
+   toggleScooter();return dismounted&&!onScooter;
+ });
+ assert.ok(stairSafety);
+ // Return to the usual RC start and continue the existing route checks.
+ await p.evaluate(()=>{home();grounded=true;syncPlayerPose()});
+ console.log('PASS SWING controls, moving wheels, standing pose, jump lock and stair auto-dismount');
  const inventory=await p.evaluate(()=>({zones:CampusZones.ids(),rooms:Object.keys(rooms),stamps:STAMPS.length,solids:solids.length,libSolids:LIB_SOLIDS.length,cgiSolids:CGI_SOLIDS.length,rc:rooms.rcLobby.cx,jigok1:rooms.jigok1.cx}));
  for(const zone of ["stairs","changeup","engineering","jigok","residence","library","tongjip"])assert.ok(inventory.zones.includes(zone));assert.ok(inventory.rooms.length>=14);assert.ok(inventory.stamps>=12);assert.notEqual(inventory.rc,inventory.jigok1);
  assert.ok(inventory.solids>1000&&inventory.libSolids>100&&inventory.cgiSolids>100);
@@ -71,7 +99,8 @@ const assert=require('node:assert/strict'),path=require('node:path'),{pathToFile
  });
  assert.ok(snow);
  console.log('PASS Jigok three portals / 1F stairs and animated outdoor snowfall');
- await p.evaluate(()=>{mode='play';inRoom=null;place(...DOORS.library);grounded=true;findNear();interact()});await expectRoom('library');
+ await p.evaluate(()=>{mode='play';inRoom=null;place(...DOORS.library);grounded=true;setScooterMounted(true);findNear();interact()});await expectRoom('library');
+ assert.ok(await p.evaluate(()=>!onScooter&&!scooter.visible&&$('scooterBtn').getAttribute('aria-pressed')==='false'));
  const lib=await p.evaluate(()=>{const levels=Array.from({length:6},(_,i)=>Math.abs(ground(LIB_IN_X-17.6,-9,libFloorY(i+1))-libFloorY(i+1))<.01);return levels});
  assert.ok(lib.every(Boolean));await p.evaluate(()=>leave());await expectRoom(null);
  await p.evaluate(()=>{place(...CGI_MAIN_OUT);grounded=true;findNear();interact()});await expectRoom('changeup');
