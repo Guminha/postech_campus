@@ -30,30 +30,49 @@ function push(dx,dz){
     P.x=x;P.z=z}
   if(!inRoom){P.x=clamp(P.x,X0+2,X1-2);P.z=clamp(P.z,Z0+2,Z1-2)}}
 let walkT=0,windSaid=false;
+function syncPlayerPose(walkSwing=0,distance=0){
+  me.position.copy(P);me.rotation.y=heading;
+  const u=me.userData;
+  for(let i=0;i<2;i++){
+    const side=i===0?-1:1;
+    u.legs[i].position.x=side*(onScooter?.075:.17);
+    u.legs[i].position.z=onScooter?side*.20:0;
+    u.legs[i].rotation.x=onScooter?side*.035:side*-walkSwing;
+    u.arms[i].rotation.x=onScooter?-1.02:side*walkSwing;
+  }
+  scooter.visible=onScooter;
+  if(onScooter){
+    scooter.position.copy(P);scooter.rotation.y=heading;
+    me.position.y+=scooter.userData.deckTop;
+    for(const w of scooter.userData.wheels)w.rotation.x=(w.rotation.x+distance/scooter.userData.radius)%(2*Math.PI);
+  }
+}
+function scooterStaircase(){return !inRoom&&CampusZones.any("staircase",P.x,P.z)}
 function move(dt){
+  if(onScooter&&(inRoom||scooterStaircase()))setScooterMounted(false);
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joy[1],r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy[0];
   const len=Math.hypot(f,r);if(len>1){f/=len;r/=len}
   const run=keys.ShiftLeft||keys.ShiftRight||runToggle;
-  let speed=((multiLevel())?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onBike?(run?28:18):(run?12:6))*(boost>0?1.35:1);boost-=dt;
+  let speed=((multiLevel())?(run?6.5:4.2):inRoom?.rc?(run?4.5:2.9):onScooter?(run?18:14):(run?12:6))*(boost>0?1.35:1);boost-=dt;
   if(!inRoom&&(CampusZones.any("slowWalk",P.x,P.z)))speed*=.72;
-  speed=Math.min(speed,roomAdapter()?.speedLimit?.(run)??Infinity); // 계단에서는 조금 천천히
-  const moving=len>.08;
+  speed=Math.min(speed,roomAdapter()?.speedLimit?.(run)??Infinity);
+  const moving=len>.08,oldX=P.x,oldZ=P.z;
   if(moving){
     const fx=-Math.sin(yaw),fz=-Math.cos(yaw),dx=fx*f-fz*r,dz=fz*f+fx*r;
-    heading=Math.atan2(dx,dz);const n=Math.ceil(speed*dt/.3);for(let i=0;i<n;i++)push(dx*speed*dt/n,dz*speed*dt/n);
+    heading=Math.atan2(dx,dz);const n=Math.max(1,Math.ceil(speed*dt/.3));
+    for(let i=0;i<n;i++){
+      push(dx*speed*dt/n,dz*speed*dt/n);
+      if(onScooter&&scooterStaircase()){setScooterMounted(false);toast('계단에서는 스윙에서 내려 걸어가요.');break}
+    }
     walkT+=dt*speed*1.6;
   }
   const windy=!inRoom&&Math.hypot(P.x-STORM[0],P.z-STORM[1])<18;
-  if(windy){const gust=(1.2+Math.max(0,Math.sin(performance.now()/900))*2.2)*(onBike?1.5:1);push(-gust*dt,0);if(!windSaid){windSaid=true;toast('휘이이잉— 바람이 거세요!')}}else windSaid=false;
+  if(windy){const gust=(1.2+Math.max(0,Math.sin(performance.now()/900))*2.2)*(onScooter?1.5:1);push(-gust*dt,0);if(!windSaid){windSaid=true;toast('휘이이잉— 바람이 거세요!')}}else windSaid=false;
   const g=ground(P.x,P.z,P.y);
-  if(jumpQ>0&&grounded&&!onBike){vy=7;beep(392)}jumpQ-=dt;
+  if(jumpQ>0&&grounded&&!onScooter){vy=7;beep(392)}jumpQ-=dt;
   vy-=20*dt;P.y+=vy*dt;if(inRoom?.rc&&P.y>inRoom.ceiling-2.04){P.y=inRoom.ceiling-2.04;vy=Math.min(vy,0)}
   if(P.y<=g||(grounded&&vy<=0&&P.y-g<.45)){P.y=g;vy=0;grounded=true}else grounded=false;
-  me.position.copy(P);me.rotation.y=heading;
-  const swing=onBike?Math.sin(walkT*.5)*.5*(moving?1:0):moving?Math.sin(walkT)*.75:0,u=me.userData;
-  u.legs[0].rotation.x=onBike?-1+swing:swing;u.legs[1].rotation.x=onBike?-1-swing:-swing;
-  u.arms[0].rotation.x=onBike?-1.1:-swing;u.arms[1].rotation.x=onBike?-1.1:swing;
-  bike.visible=onBike;if(onBike){bike.position.copy(P);bike.rotation.y=heading;me.position.y+=.35}
+  syncPlayerPose(moving?Math.sin(walkT)*.75:0,Math.hypot(P.x-oldX,P.z-oldZ));
   return windy}
 const look=new T3.Vector3(),want=new T3.Vector3();
 let camY=0,camDist=0;
@@ -65,7 +84,7 @@ function camBlocked(x,y,z){
 }
 function cam(dt){
   // 눈높이는 부드럽게 따라가고, 시선 방향은 yaw/pitch 그대로 유지해 화면이 끄덕이지 않게 한다.
-  const eye=P.y+(inRoom?.rc?1.57:1.7);
+  const eye=P.y+(inRoom?.rc?1.57:1.7)+(onScooter?scooter.userData.deckTop:0);
   if(snapCam||Math.abs(eye-camY)>2.5)camY=eye;else camY+=(eye-camY)*(1-Math.exp(-dt*12));
   look.set(P.x,camY,P.z);
   const dx=Math.sin(yaw)*Math.cos(pitch),dy=Math.sin(pitch),dz=Math.cos(yaw)*Math.cos(pitch);

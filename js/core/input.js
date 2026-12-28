@@ -6,7 +6,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM'){mode==='panel'?closePanel():openMap();return}
   if(mode!=='play')return;
   if(/^(Arrow|Space)/.test(e.code))e.preventDefault();
-  if(!e.repeat){if(e.code==='KeyE')interact();if(e.code==='Space')jumpQ=.15;if(e.code==='KeyQ')toggleBike();if(e.code==='KeyT'){openTimeControl();return}}
+  if(!e.repeat){if(e.code==='KeyE')interact();if(e.code==='Space')jumpQ=.15;if(e.code==='KeyQ')toggleScooter();if(e.code==='KeyT'){openTimeControl();return}}
   keys[e.code]=1});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
 const ptrs=new Map();
@@ -23,12 +23,19 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(1+e.deltaY*.
  for(const t of['pointerup','pointercancel'])st.addEventListener(t,()=>{id=null;joy=[0,0];knob.style.transform=''})}
 $('jump').onpointerdown=e=>{e.preventDefault();jumpQ=.15};
 $('run').onclick=()=>{runToggle=!runToggle;$('run').classList.toggle('on',runToggle)};
-$('bikeBtn').onclick=()=>toggleBike();
+$('scooterBtn').onclick=()=>toggleScooter();
 $('prompt').onclick=()=>interact();
 $('mini').onclick=openMap;
 $('clock').onclick=openTimeControl;
 $('panel').addEventListener('pointerdown',e=>{if(e.target===$('panel'))closePanel()});
 $('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'소리 켜기':'소리 끄기'};
-function toggleBike(){if(mode!=='play')return;if(inRoom)return toast('실내에서는 자전거를 탈 수 없어요.');if(CampusZones.any("staircase",P.x,P.z))return toast('계단은 걸어서!');onBike=!onBike;$('bikeBtn').classList.toggle('on',onBike);beep(onBike?880:440)}
+function toggleScooter(){
+  if(mode!=='play')return;
+  if(onScooter){setScooterMounted(false);beep(440);return}
+  if(inRoom)return toast('실내에서는 스윙을 탈 수 없어요.');
+  if(CampusZones.any("staircase",P.x,P.z))return toast('계단은 걸어서!');
+  if(!grounded)return toast('지면에 착지한 다음 스윙을 타세요.');
+  setScooterMounted(true);beep(880);toast('SWING 탑승 · Q키로 내리기');
+}
 function interact(){if(mode==='play')near?.fn()}
 

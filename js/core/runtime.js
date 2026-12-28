@@ -29,7 +29,7 @@ function outsideArea(p){
 }
 let slowT=0,last=performance.now();
 function step(dt,t){
-  if(mode==='play'){S_.T=(S_.T+dt/SECONDS_PER_GAME_HOUR)%24;move(dt);if(onBike&&inStair(P.x,P.z))onBike=false;stampCheck()}
+  if(mode==='play'){S_.T=(S_.T+dt/SECONDS_PER_GAME_HOUR)%24;move(dt);stampCheck()}
   if(mode==='title'){const a=t*.045;camera.position.set(Math.sin(a)*65,48,Math.cos(a)*65);camera.lookAt(0,7,0)}else cam(dt);
   world(dt,t);if(mode!=='title'){findNear();slowT-=dt;if(slowT<=0){slowT=.1;drawMini();updateGuide();
     $('place').textContent=roomAdapter()?.place?.()??(inRoom?inRoom.name:outsideArea(P));
@@ -50,4 +50,4 @@ function boot(hot){
   load(hot.state);if(hot.p){if(Number.isFinite(hot.state?.T))S_.T=((hot.state.T%24)+24)%24;begin(hot)}}
 boot({});
 requestAnimationFrame(tick);
-window.__game={P,S_,solids,height,ground,keys,step,warp,enter,leave,openMap,spots,rooms,STAMPS,get state(){return{mode,inRoom:inRoom?.id,onBike,near:near?.label}},set yaw(v){yaw=v;snapCam=true},set pitch(v){pitch=v},set zoom(v){zoom=v;snapCam=true}};
+window.__game={P,S_,solids,height,ground,keys,step,warp,enter,leave,openMap,spots,rooms,STAMPS,get state(){return{mode,inRoom:inRoom?.id,onScooter,near:near?.label}},set yaw(v){yaw=v;snapCam=true},set pitch(v){pitch=v},set zoom(v){zoom=v;snapCam=true}};
